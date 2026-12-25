@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Events } from '../Game/Events.js';
+import { isFree as navFree, routeTo as planRoute } from './navigation.js';
 import { HOME, destinations, spawn, dailyMail, ukDate, formatTime } from './catalog.js';
 
 const $=id=>document.getElementById(id);
@@ -108,21 +109,8 @@ function buildCar(){
  for(let x of [-.62,.62])for(let z of [-.59,.59]){const pivot=group(x,z,car);pivot.position.y=.30;const tire=mesh(cylGeo,0x343b34,0,0,0,.30,.23,.30,pivot);tire.rotation.z=Math.PI/2;const hub=mesh(cylGeo,0xb3a68a,Math.sign(x)*.13,0,0,.13,.04,.13,pivot);hub.rotation.z=Math.PI/2;carWheels.push(pivot)}
  const shadow=mesh(new THREE.CircleGeometry(.75,16),0x6a8558,0,.06,0,1,1.4,1,car,false);shadow.rotation.x=-Math.PI/2;
 }
-function isFree(x,z){if(x<-32||x>26||z<-26.8||z>28)return false;return !obstacles.some(o=>Math.abs(x-o.x)<o.hx&&Math.abs(z-o.z)<o.hz)}
-function lineFree(a,b){const dist=Math.hypot(b.x-a.x,b.z-a.z);const n=Math.max(1,Math.ceil(dist/.45));for(let i=1;i<=n;i++)if(!isFree(lerp(a.x,b.x,i/n),lerp(a.z,b.z,i/n)))return false;return true}
-function routeTo(x,z){
- const start={x:position.x,z:position.z};let goal={x:clamp(x,-31,25),z:clamp(z,-26,27)};
- if(isFree(goal.x,goal.z)&&lineFree(start,goal))return [goal];
- const grid=1.5,key=(x,z)=>x+','+z,pt=(x,z)=>({x:x*grid,z:z*grid});
- const nearest=(p)=>{let bx=Math.round(p.x/grid),bz=Math.round(p.z/grid),best=null,dist=Infinity;for(let i=-3;i<=3;i++)for(let j=-3;j<=3;j++){let q=pt(bx+i,bz+j);let d=Math.hypot(q.x-p.x,q.z-p.z);if(d<dist&&isFree(q.x,q.z)){best=[bx+i,bz+j];dist=d}}return best};
- const a=nearest(start),b=nearest(goal);if(!a||!b)return [];
- const q=[a],prev=new Map([[key(...a),null]]);let found=false;
- for(let i=0;i<q.length;i++){let [gx,gz]=q[i];if(gx===b[0]&&gz===b[1]){found=true;break}for(const [dx,dz] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[-1,1],[1,-1],[-1,-1]]){let nx=gx+dx,nz=gz+dz,k=key(nx,nz),p=pt(nx,nz);if(prev.has(k)||!isFree(p.x,p.z)||!lineFree(pt(gx,gz),p))continue;prev.set(k,[gx,gz]);q.push([nx,nz])}}
- if(!found)return [];
- let raw=[],at=b;while(at){raw.push(pt(...at));at=prev.get(key(...at))}raw.reverse();
- if(isFree(goal.x,goal.z)&&lineFree(raw.at(-1),goal))raw.push(goal);
- const result=[];let anchor=start,i=0;while(i<raw.length){let best=i;for(let j=raw.length-1;j>=i;j--)if(lineFree(anchor,raw[j])){best=j;break}result.push(raw[best]);anchor=raw[best];i=best+1}return result
-}
+const isFree=(x,z)=>navFree(x,z,obstacles);
+const routeTo=(x,z)=>planRoute({x:position.x,z:position.z},x,z,obstacles);
 const entry=d=>({x:d.x,z:d.z+(d.z>0?-4.5:4.5)});
 function announce(t){$('announcement').textContent=t}
 function el(tag,cls,text){let n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}
@@ -139,7 +127,8 @@ function createShelf(){
  for(const d of destinations.slice(0,3)){const a=el('a','shelf-item');a.href=d.url;a.append(el('small','',d.type),el('strong','',d.name),el('span','',d.description));$('play-list').append(a)}
 }
 function selectMode(world){
- active=world;stage.hidden=!world;shelf.hidden=world;$('world-mode').setAttribute('aria-pressed',String(world));$('shelf-mode').setAttribute('aria-pressed',String(!world));keys.clear();path=[];speed=0;if(world&&ready){resize();last=performance.now()}if(!world)shelf.focus({preventScroll:true})
+ if(world&&!ready)return;
+ if(!world&&ready&&(challenge.state==='running'||challenge.state==='armed'))cancelRun();active=world;stage.hidden=!world;shelf.hidden=world;$('world-mode').setAttribute('aria-pressed',String(world));$('shelf-mode').setAttribute('aria-pressed',String(!world));keys.clear();path=[];speed=0;if(world&&ready){resize();last=performance.now()}if(!world)shelf.focus({preventScroll:true})
 }
 function readBest(day){try{let v=Number(localStorage.getItem('jack-world-post-'+day));return Number.isFinite(v)&&v>0?v:null}catch{return null}}
 function showBest(){const best=readBest(challenge.day||ukDate());$('best').textContent=best?'Your best: '+formatTime(best):''}
@@ -154,7 +143,7 @@ function startRun(){
  }
  $('challenge-action').textContent='Cancel run';$('mission').textContent='Drive to the five letters. The clock starts on your first move.';showBest();announce('Post run ready. Collect five letters.');
 }
-function cancelRun(){clearMail();challenge.state='idle';challenge.collected.clear();$('score').textContent='5 letters · daily route';$('mission').textContent='Collect the letters and bring them back to the village.';$('challenge-action').textContent='Start run';showBest()}
+function cancelRun(){path=[];clearMail();challenge.state='idle';challenge.collected.clear();$('score').textContent='5 letters · daily route';$('mission').textContent='Collect the letters and bring them back to the village.';$('challenge-action').textContent='Start run';showBest()}
 function updateRun(now,moving){
  if(challenge.state==='armed'&&moving){challenge.state='running';challenge.start=now;$('mission').textContent='Collect all five, then return to the red postbox.'}
  if(challenge.state!=='running')return;
