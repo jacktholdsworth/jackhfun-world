@@ -1,0 +1,49 @@
+name: Licensed Mignon asset review
+on:
+  push:
+    branches: [art/mignon-licensed]
+    paths: ['art/mignon/**','.github/workflows/mignon-licensed.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Acquire publicly licensed original
+        run: |
+          set -euo pipefail
+          mkdir -p art/mignon/output
+          curl -fL --max-time 45 --retry 1 'https://mint.gg/free-3d-models/download/pomeranian-dog.glb' -o art/mignon/output/original.glb || curl -fL --max-time 45 'https://cdn.mint.gg/owned-artifacts/75d4f6380b851bd42aaea9e353e1da072c369a7968a0bac62d6beae00e8bf1a1' -o art/mignon/output/original.glb
+          python - <<'PY'
+          from pathlib import Path
+          import struct,json
+          b=Path('art/mignon/output/original.glb').read_bytes()
+          assert b[:4]==b'glTF' and len(b)==struct.unpack_from('<I',b,8)[0]
+          n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n])
+          print('MIGNON_SOURCE',len(b),len(j.get('meshes',[])),len(j.get('images',[])))
+          PY
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/mignon/adapt_mint.py
+      - run: |
+          python - <<'PY'
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          import base64
+          p=Path('art/mignon/output');sheet=Image.new('RGB',(960,600),'#eae7df')
+          for i in range(6):
+              im=Image.open(p/f'view-{i}.png').convert('RGB');im.thumbnail((320,280));sheet.paste(im,((i%3)*320+(320-im.width)//2,(i//3)*300))
+              ImageDraw.Draw(sheet).text(((i%3)*320+10,(i//3)*300+282),f'View {i+1}',fill='#37342f')
+          sheet.save(p/'review.jpg',quality=84)
+          s=base64.b64encode((p/'review.jpg').read_bytes()).decode()
+          for i in range(0,len(s),6000):print('MIGNON_REVIEW',str(i//6000).zfill(4),s[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mignon-licensed-review
+          path: art/mignon/output/
+          retention-days: 14
