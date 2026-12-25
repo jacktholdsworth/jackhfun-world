@@ -78,3 +78,17 @@ test('complete the daily courier run through map navigation, persist best and re
 });
 
 test('no JavaScript still exposes the complete game shelf',async({browser})=>{const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();await page.goto('http://127.0.0.1:4173/');await expect(page.getByRole('link',{name:/Flock Off/})).toBeVisible();await expect(page.getByRole('link',{name:/Few-Shot/})).toBeVisible();await expect(page.getByRole('link',{name:/Same Same/})).toBeVisible();await context.close()});
+
+test('post run can be closed before or during play and reopened without losing best',async({page})=>{
+ await page.addInitScript(()=>{const day=new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit'}).format(new Date());localStorage.setItem('jack-world-post-'+day,'12.3')});
+ await page.goto('http://127.0.0.1:4173/');
+ await expect(page.locator('#loading')).toBeHidden({timeout:20000});
+ const close=page.getByRole('button',{name:'Close village post run'});
+ const reopen=page.getByRole('button',{name:'Post run',exact:true});
+ await close.click();await expect(page.locator('#challenge')).toBeHidden();await expect(reopen).toBeVisible();
+ await reopen.click();await expect(page.locator('#best')).toContainText('0:12.3');
+ await page.locator('#challenge-action').click();await expect(page.locator('#map-mail circle')).toHaveCount(5);
+ await page.keyboard.down('w');await page.waitForTimeout(500);await page.keyboard.up('w');
+ await close.click();await expect(page.locator('#challenge')).toBeHidden();await expect(page.locator('#map-mail circle')).toHaveCount(0);
+ await reopen.click();await expect(page.locator('#challenge-action')).toHaveText('Start run');await expect(page.locator('#best')).toContainText('0:12.3');
+});
