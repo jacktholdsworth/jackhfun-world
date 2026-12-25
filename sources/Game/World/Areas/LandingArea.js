@@ -16,6 +16,7 @@ export class LandingArea extends Area
 
         this.setLetters()
         this.setKiosk()
+        this.setFlockPortal()
         this.setControls()
         this.setBonfire()
         this.setAchievement()
@@ -69,6 +70,36 @@ export class LandingArea extends Area
         // {
         //     interactivePoint.show()
         // })
+    }
+
+    setFlockPortal()
+    {
+        const marker = this.references.items.get('kioskInteractivePoint')?.[0]
+        if(!marker) return
+
+        // Reuse a known landing reference; separate the activation zones.
+        const position = marker.position.clone().add(new THREE.Vector3(5, 0, 0))
+        const group = new THREE.Group()
+        group.position.set(position.x, Math.max(0, position.y - 2), position.z)
+        const material = new THREE.MeshStandardNodeMaterial({ color: '#bda36b' })
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.8, 0.16), material)
+        post.position.y = 0.9
+        group.add(post)
+        const sign = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.65, 0.15), new THREE.MeshStandardNodeMaterial({ color: '#527044' }))
+        sign.position.y = 1.6
+        group.add(sign)
+        this.game.scene.add(group)
+
+        this.game.interactivePoints.create(
+            position,
+            'Play Flock Off!',
+            InteractivePoints.ALIGN_RIGHT,
+            InteractivePoints.STATE_CONCEALED,
+            () => { window.location.assign('https://jackh.fun/games/flock-off') },
+            () => { this.game.inputs.interactiveButtons.addItems(['interact']) },
+            () => { this.game.inputs.interactiveButtons.removeItems(['interact']) },
+            () => { this.game.inputs.interactiveButtons.removeItems(['interact']) }
+        )
     }
 
     setControls()
