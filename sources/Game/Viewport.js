@@ -21,7 +21,10 @@ export class Viewport
         this.ratio = this.width / this.height
 
         this.pixelRatioPure = window.devicePixelRatio
-        this.pixelRatioMax = 2
+        const mobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches
+        const mode = new URLSearchParams(location.search).get('graphics')
+        // Limit mobile render-target memory, especially when the full world is revealed.
+        this.pixelRatioMax = mode === 'safe' ? 1 : mobile ? 1.25 : 2
         this.pixelRatio = Math.min(this.pixelRatioPure, this.pixelRatioMax)
     }
 

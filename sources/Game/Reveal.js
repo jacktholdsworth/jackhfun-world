@@ -45,6 +45,9 @@ export class Reveal
 
     updateStep(step)
     {
+        if(step <= this.step) return
+        // Lock immediately: repeated touch/input events must not start a second reveal.
+        this.step = step
         const speedMultiplier = location.hash.match(/skip/i) ? 4 : 1
 
         // Step 0
@@ -148,16 +151,16 @@ export class Reveal
         }
         else if(step === 1)
         {
-            // Audio
-            this.game.audio.init()
-            this.sound.play()
+            // Audio is optional: a blocked audio context cannot interrupt startup.
+            try { this.game.audio.init(); this.sound.play() } catch(error) { console.warn('Audio unavailable',error) }
+            document.documentElement.dataset.jackWorldState = 'revealing'
 
             // Reveal
             gsap.to(
                 this.distance,
                 {
                     value: 30,
-                    ease: 'back.in(1.3)',
+                    ease: 'power2.out',
                     duration: 2 / speedMultiplier,
                     overwrite: true,
                     onComplete: () =>
@@ -184,7 +187,7 @@ export class Reveal
                 {
                     baseRatio: 0,
                     // smoothedRatio: 0,
-                    ease: 'back.in(1.5)',
+                    ease: 'power2.inOut',
                     duration: 1.75 / speedMultiplier,
                     overwrite: true,
                     onComplete: () =>
@@ -210,6 +213,11 @@ export class Reveal
         }
         else if(step === 2)
         {
+            // Explicit terminal state, independent of tween callback order.
+            gsap.killTweensOf(this.distance)
+            this.distance.value = 99999
+            this.game.overlay.progress.value = 0
+            this.game.overlay.mesh.visible = false
             this.game.interactivePoints.recover()
             
             this.game.world.step(2)

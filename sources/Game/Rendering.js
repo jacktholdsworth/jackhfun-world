@@ -37,11 +37,14 @@ export class Rendering
 
     async setRenderer()
     {
+        const mode = new URLSearchParams(location.search).get('graphics')
+        const mobile = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || matchMedia('(pointer: coarse)').matches
+        this.safeGraphics = mode === 'safe'
         this.renderer = new THREE.WebGPURenderer({
             canvas: this.game.canvasElement,
             powerPreference: 'high-performance',
-            forceWebGL: new URLSearchParams(location.search).get('graphics') === 'compat',
-            antialias: this.game.viewport.pixelRatio < 2
+            forceWebGL: mode === 'compat' || mode === 'safe' || (mobile && mode !== 'webgpu'),
+            antialias: !mobile && !this.safeGraphics && this.game.viewport.pixelRatio < 2
         })
         this.renderer.setSize(this.game.viewport.width, this.game.viewport.height)
         this.renderer.setPixelRatio(this.game.viewport.pixelRatio)
@@ -67,8 +70,22 @@ export class Rendering
         // Make the renderer control the ticker
         this.renderer.setAnimationLoop((elapsedTime) => { this.game.ticker.update(elapsedTime) })
 
+        await this.renderer.init()
+        document.documentElement.dataset.jackBackend = this.renderer.backend.isWebGPUBackend ? 'webgpu' : 'webgl'
+        const fail = reason => {
+            if(this.failed) return
+            this.failed = true
+            this.renderer.setAnimationLoop(null)
+            window.dispatchEvent(new CustomEvent('jack-graphics-error', {detail: String(reason)}))
+        }
+        this.fail = fail
+        this.renderer.domElement.addEventListener('webglcontextlost', event => {
+            event.preventDefault()
+            fail('WebGL context lost')
+        })
+        const device = this.renderer.backend.device
+        if(device?.lost) device.lost.then(info => fail(info.message || 'WebGPU device lost'))
         return this.renderer
-            .init()
     }
 
     setPostprocessing()
@@ -95,7 +112,7 @@ export class Rendering
             }
             else if(level === 1)
             {
-                this.postProcessing.outputNode = scenePassColor.add(this.bloomPass)
+                this.postProcessing.outputNode = this.safeGraphics ? scenePassColor : scenePassColor.add(this.bloomPass)
             }
 
             this.postProcessing.needsUpdate = true
@@ -171,7 +188,9 @@ export class Rendering
     async render()
     {
         // this.renderer.render(this.game.scene, this.game.view.camera)
-        this.postProcessing.render()
+        if(this.failed) return
+        try { this.postProcessing.render() }
+        catch(error) { this.fail?.(error); return }
 
         if(this.stats)
             this.stats.update()

@@ -10,7 +10,7 @@ concurrency:
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 12
+    timeout-minutes: 15
     env:
       VITE_COMPRESSED: '1'
       VITE_GAME_PUBLIC: '1'
@@ -52,7 +52,28 @@ jobs:
             await page.waitForFunction(()=>{const g=window.game;return g.player.position.distanceTo(g.respawns.getByName('projects').position)<8},{},{timeout:90000});
             await page.waitForTimeout(2000);
             await page.evaluate(()=>window.game.world.areas.projects.open());
-            await page.waitForTimeout(4500);await capture('WORKSHOP');
+            await page.waitForFunction(()=>!window.game.overlay.mesh.visible,{},{timeout:90000});
+            await page.waitForTimeout(2000);await capture('WORKSHOP');
+            const mobile=await browser.newPage({viewport:{width:412,height:850},deviceScaleFactor:3,isMobile:true,hasTouch:true,userAgent:'Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36'});
+            mobile.on('pageerror',e=>{errors.push(String(e));console.log('MOBILE_ERROR',String(e))});
+            await mobile.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+            await mobile.waitForFunction(()=>window.game?.reveal?.step===0&&window.game?.world?.intro?.text?.mesh?.visible,{},{timeout:150000});
+            await mobile.waitForTimeout(1500);
+            const target=await mobile.evaluate(()=>{const g=window.game,p=g.reveal.position.clone();p.y=0;p.project(g.view.camera);const r=g.canvasElement.getBoundingClientRect();return {x:r.left+(p.x+1)*r.width/2,y:r.top+(1-p.y)*r.height/2}});
+            console.log('MOBILE_TAP',JSON.stringify(target));
+            await mobile.touchscreen.tap(target.x,target.y);
+            await mobile.waitForFunction(()=>document.documentElement.dataset.jackWorldState==='ready'||document.documentElement.dataset.jackWorldState==='error',{},{timeout:90000});
+            await mobile.waitForTimeout(3000);
+            const mobileState=await mobile.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,backend:document.documentElement.dataset.jackBackend,distance:window.game.reveal.distance.value,overlay:window.game.overlay.mesh.visible,dpr:window.game.viewport.pixelRatio}));
+            console.log('MOBILE_STATE',JSON.stringify(mobileState));
+            const shot=await mobile.screenshot({path:'screenshots/MOBILE_AFTER_START.jpg',type:'jpeg',quality:82});
+            const base=shot.toString('base64');for(let i=0;i<base.length;i+=6000)console.log('ENGINE_IMAGE_MOBILE '+String(i/6000).padStart(3,'0')+' '+base.slice(i,i+6000));
+            if(mobileState.state!=='ready'||mobileState.backend!=='webgl'||mobileState.distance!==99999||mobileState.overlay||mobileState.dpr>1.25)throw Error('Mobile start regression');
+            const sharp=(await import('sharp')).default;
+            const meta=await sharp(shot).metadata();
+            const stats=await sharp(shot).extract({left:Math.floor(meta.width*.1),top:Math.floor(meta.height*.2),width:Math.floor(meta.width*.8),height:Math.floor(meta.height*.6)}).stats();
+            if(Math.max(...stats.channels.slice(0,3).map(c=>c.stdev))<12)throw Error('Mobile canvas appears blank');
+            await mobile.close();
             if(errors.length)throw Error('Browser errors: '+errors.slice(0,3).join('; '));
           }catch(e){console.log('ENGINE_FAILURE',String(e));await capture('FAILURE').catch(()=>{});process.exitCode=1}finally{await browser.close()}
           JS

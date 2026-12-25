@@ -7,6 +7,12 @@ if(import.meta.env.VITE_LOG)
         ...consoleLog
     )
 
+function showGraphicsError(error) {
+    console.error('Jack world graphics error', error)
+    document.documentElement.dataset.jackWorldState = 'error'
+    document.getElementById('jack-error').hidden = false
+}
+window.addEventListener('jack-graphics-error', event => showGraphicsError(event.detail))
 const game = new Game()
 if(import.meta.env.VITE_GAME_PUBLIC) window.game = game
-game.ready.catch(error => { console.error('Jack world initialisation failed', error); document.documentElement.dataset.jackWorldState='error'; document.getElementById('jack-error').hidden=false })
+game.ready.catch(showGraphicsError)
