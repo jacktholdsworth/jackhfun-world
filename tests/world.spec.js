@@ -1,0 +1,47 @@
+import { test, expect } from '@playwright/test';
+const webglArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'];
+test.use({launchOptions:{args:webglArgs}});
+test('desktop world starts, offers destinations and controls, direct shelf works',async({page})=>{
+ const errors=[];page.on('pageerror',e=>errors.push(String(e)));
+ await page.goto('http://127.0.0.1:4173/');
+ await expect(page.locator('#loading')).toBeHidden({timeout:20000});
+ await expect(page.locator('#stage')).toBeVisible();
+ await expect(page.locator('#world')).toBeVisible();
+ await expect(page.locator('.pin')).toHaveCount(5);
+ const before=await page.locator('#map-player').getAttribute('cy');
+ await page.keyboard.down('w');await page.waitForTimeout(1000);await page.keyboard.up('w');
+ await expect.poll(()=>page.locator('#map-player').getAttribute('cy')).not.toBe(before);
+ await page.getByRole('button',{name:'Games & writing'}).click();
+ await expect(page.getByRole('link',{name:/Few-Shot/})).toHaveAttribute('href','https://jackh.fun/games/few-shot');
+ await expect(page.getByRole('link',{name:/Same Same/})).toHaveAttribute('href','https://jackh.fun/games/same-same');
+ await expect(page.getByRole('link',{name:/Flock Off/})).toHaveAttribute('href','https://jackh.fun/games/flock-off');
+ await expect(page.getByRole('link',{name:/All writing/})).toHaveAttribute('href','https://jackh.fun/blog');
+ await page.getByRole('button',{name:'Explore',exact:true}).click();
+ await expect(page.locator('#stage')).toBeVisible();
+ await page.locator('#challenge-action').click();
+ await expect(page.locator('#map-mail circle')).toHaveCount(5);
+ await page.keyboard.down('w');await page.waitForTimeout(600);await page.keyboard.up('w');
+ await expect(page.locator('#score')).toContainText('/5');
+ await page.locator('#challenge-action').click();
+ await expect(page.locator('#map-mail circle')).toHaveCount(0);
+ expect(errors).toEqual([]);
+});
+test('phone touch controls, shelf and fallback are usable',async({browser})=>{
+ const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+ const page=await context.newPage();await page.goto('http://127.0.0.1:4173/');
+ await expect(page.locator('#loading')).toBeHidden({timeout:20000});
+ await expect(page.locator('#stage')).toBeVisible();
+ await expect(page.getByRole('button',{name:'Forward',exact:true})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Games & writing'})).toBeVisible();
+ await page.getByRole('button',{name:'Games & writing'}).tap();
+ await expect(page.locator('#shelf')).toBeVisible();
+ await expect(page.getByRole('link',{name:/Flock Off/})).toBeVisible();
+ await context.close();
+});
+test('without WebGL, every game remains accessible',async({page})=>{
+ await page.addInitScript(()=>{const original=HTMLCanvasElement.prototype.getContext;HTMLCanvasElement.prototype.getContext=function(t,...a){if(t==='webgl'||t==='webgl2'||t==='experimental-webgl')return null;return original.call(this,t,...a)}});
+ await page.goto('http://127.0.0.1:4173/');
+ await expect(page.locator('#shelf')).toBeVisible();
+ await expect(page.getByRole('link',{name:/Few-Shot/})).toBeVisible();
+ await expect(page.getByRole('button',{name:'Explore',exact:true})).toBeDisabled();
+});
