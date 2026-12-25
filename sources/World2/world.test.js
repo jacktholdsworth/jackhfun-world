@@ -29,3 +29,10 @@ test('route planner goes around buildings instead of through them',()=>{
 });
 
 test('farm fence and tree trunks are physical obstacles',()=>{assert.equal(isFree(-20,25,obstacles),false);assert.equal(isFree(-10,-15,obstacles),false);verify(spawn,{x:-20,z:22})});
+
+test('regression: courier cannot cut the cottage corner from the observed stuck position',()=>{
+ const a={x:-6.42,z:-3.57},b={x:22,z:22};assert.equal(isFree(a.x,a.z,obstacles),true);assert.equal(lineFree(a,b,obstacles),false);verify(a,b);
+});
+test('a shallow corner intersection is blocked even when shorter than a sampling interval',()=>{
+ const o=[{x:0,z:0,hx:1,hz:1}];assert.equal(lineFree({x:.99,z:1.01},{x:1.02,z:.95},o),false);
+});
