@@ -1,0 +1,57 @@
+name: Author Home detail library
+on:
+  push:
+    branches: [world/home-polish]
+    paths: ['art/home/build_details.py','.github/workflows/home-details.yml']
+permissions:
+  contents: read
+jobs:
+  author:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/build_details.py
+      - run: |
+          python - <<'PY'
+          import pathlib,struct,json,hashlib
+          p=pathlib.Path('art/home/details-output/home_details.glb');b=p.read_bytes();n,k=struct.unpack_from('<II',b,12);j=json.loads(b[20:20+n])
+          roots={j['nodes'][i]['name'] for i in j['scenes'][0]['nodes']}; assert {'Mignon','Lantern','Industry','Observatory'}<=roots
+          triangles=sum(j['accessors'][p['indices']]['count']//3 for m in j['meshes'] for p in m['primitives'])
+          draws=sum(len(m['primitives']) for m in j['meshes'])
+          assert len(b)<1500000 and triangles<30000
+          m=dict(bytes=len(b),triangles=triangles,draws=draws,sha256=hashlib.sha256(b).hexdigest(),roots=sorted(roots))
+          print('DETAIL_METRICS',json.dumps(m));p.with_name('details-manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: home-detail-models
+          path: art/home/details-output/
+          retention-days: 14
+  publish:
+    needs: author
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: world/home-polish
+      - uses: actions/download-artifact@v4
+        with:
+          name: home-detail-models
+          path: /tmp/home-details
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p static/jack/models/home
+          cp /tmp/home-details/home_details.glb static/jack/models/home/home-details.glb
+          cp /tmp/home-details/details-manifest.json static/jack/models/home/details-manifest.json
+          git add static/jack/models/home/home-details.glb static/jack/models/home/details-manifest.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish original Home detail models"
+          git push origin HEAD:refs/heads/world/home-polish
