@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Events } from '../Game/Events.js';
 import { isFree as navFree, routeTo as planRoute } from './navigation.js';
-import { HOME, destinations, spawn, dailyMail, ukDate, formatTime, villageFences, villageTrees, worldObstacles } from './catalog.js';
+import { HOME, destinations, spawn, dailyMail, ukDate, formatTime, villageFences, villageTrees, villageCottages, worldObstacles } from './catalog.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), canvas=$('world'), shelf=$('shelf'), labelLayer=$('labels');
@@ -93,6 +93,16 @@ function buildVillage(){
  box(0x605e50,0,1.3,-21.79,2.2,2.6,.12);box(0xc8b38a,0,1.3,-21.70,1.8,2.25,.08);
  for(let x of [-2.5,2.5])box(0xa8946b,x,.4,-20.4,.7,.8,.7);
  sign(2.4,-19.5,0xa78a52);
+ // Two smaller cottages give the village a lived-in centre without confusing the destinations.
+ for(const [x,z,w,d,h] of villageCottages){
+  house(x,z,w,d,h,0xc0ad8e,0x6d7167);
+  for(const a of [-1,1]){box(0x877b60,x+a*1.25,.18,z+2.7,.88,.36,.78);for(let i=0;i<3;i++)mesh(sphereGeo,[0x76935b,0xcd8c68,0xe7c776][i],x+a*1.25+(i-1)*.23,.46,z+2.7,.13,.22,.13)}
+ }
+ // Cultivated gardens and dry-stone strips fill the otherwise empty field edges.
+ for(const [x,z] of [[-8,-7],[8,-7],[-12,13],[12,12]]){
+  for(let i=0;i<6;i++)box(0xb9a17c,x-1.6+i*.64,.09,z,.58,.13,1.35,scene,false);
+  for(let i=0;i<12;i++)mesh(sphereGeo,i%3?0x728a53:0xc6936d,x-1.6+(i%6)*.64,.24,z+(i<6?-.35:.35),.17,.23,.17,scene,false);
+ }
  // Central green and postbox, the start/finish of the in-world challenge.
  box(0xc3ba9a,0,.05,8,6,.09,5,scene,false);cyl(0xa6533e,0,.72,10,.40,1.44);cyl(0xb6694f,0,1.48,10,.5,.18);box(0x3d4135,0,1.23,10.38,.45,.14,.04);box(0xf5dfb6,0,.85,10.39,.38,.28,.04);
  for(const [x,z] of [[-7,4],[7,4],[-14,-9],[14,-9],[-17,10],[17,10],[0,-16]])lamp(x,z);
@@ -149,7 +159,7 @@ function announce(t){$('announcement').textContent=t}
 function el(tag,cls,text){let n=document.createElement(tag);if(cls)n.className=cls;if(text)n.textContent=text;return n}
 function setPlace(d){
  selected=d;const p=$('place');p.replaceChildren();p.append(el('div','eyebrow',d.type),el('h2','',d.name),el('p','',d.description));const actions=el('div','actions');
- const link=el('a','button primary',d.id==='lab'?'See plans':d.id==='writing'?'Read writing':'Play now');link.href=d.url;actions.append(link);
+ if(d.id==='lab'){const link=el('button','primary','See upcoming games');link.onclick=()=>{selectMode(false);$('coming-soon').scrollIntoView({block:'start'})};actions.append(link)}else{const link=el('a','button primary',d.id==='writing'?'Read writing':'Play now');link.href=d.url;actions.append(link)}
  const travel=el('button','','Drive there');travel.onclick=()=>{const e=entry(d);path=routeTo(e.x,e.z);overview=false;announce(path.length?'Driving to '+d.place:'Could not find a route. Try driving manually.');};actions.append(travel);
  const close=el('button','','Close');close.setAttribute('aria-label','Close destination');close.onclick=()=>{selected=null;p.hidden=true};actions.append(close);p.append(actions);p.hidden=false;
 }
@@ -157,6 +167,7 @@ function setLabels(){
  for(const d of destinations){const b=el('button','pin');b.append(el('small','',d.place),document.createTextNode(d.name));b.title=d.description;b.onclick=()=>setPlace(d);labelLayer.append(b);mapPins.push({d,b});const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',d.x);c.setAttribute('cy',d.z);c.setAttribute('r',2.2);c.setAttribute('fill','#76593c');$('map-destinations').append(c)}
 }
 function createShelf(){
+ if($('play-list').children.length)return;
  for(const d of destinations.slice(0,3)){const a=el('a','shelf-item');a.href=d.url;a.append(el('small','',d.type),el('strong','',d.name),el('span','',d.description));$('play-list').append(a)}
 }
 function selectMode(world){
