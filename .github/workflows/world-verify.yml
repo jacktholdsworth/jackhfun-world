@@ -1,0 +1,22 @@
+name: World verification
+on:
+  push:
+    branches: [experiment/rebuild]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --version
+      - run: npm install --ignore-scripts
+      - run: npm run build
+      - run: npm audit --omit=dev --audit-level=high
+      - run: npm install --no-save --ignore-scripts @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test
