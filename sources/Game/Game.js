@@ -64,7 +64,7 @@ export class Game
 
         Game.instance = this
 
-        this.init()
+        this.ready = this.init()
     }
 
     async init()
@@ -94,7 +94,7 @@ export class Game
         this.rendering = new Rendering()
         await this.rendering.setRenderer()
 
-        const compressed = !!import.meta.env.VITE_COMPRESSED
+        const compressed = import.meta.env.VITE_COMPRESSED !== '0'
         const compressedModelSuffix = compressed ? '-compressed' : ''
         const compressedTextureFormat = compressed ? 'textureKtx' : 'texture'
         const compressedTextureExtension = compressed ? 'ktx' : 'png'
@@ -197,6 +197,7 @@ export class Game
         this.title = new Title()
         // this.monitoring = new Monitoring()
         this.world.step(1)
+        document.documentElement.dataset.jackEngineLoaded = 'true'
         this.overlay = new Overlay()
 
         // Pre-render if quality high

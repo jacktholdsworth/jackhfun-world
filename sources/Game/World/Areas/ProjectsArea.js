@@ -87,7 +87,7 @@ export class ProjectsArea extends Area
     {
         this.interactivePoint = this.game.interactivePoints.create(
             this.references.items.get('interactivePoint')[0].position,
-            'Projects',
+            'Games',
             InteractivePoints.ALIGN_RIGHT,
             InteractivePoints.STATE_CONCEALED,
             () =>
@@ -468,7 +468,7 @@ export class ProjectsArea extends Area
         // Get resource and load
         this.images.getResourceAndLoad = (key) =>
         {
-            const path = `projects/images/${key}`
+            const path = `jack/cards/${key}`
             
             // Try to retrieve resource
             let resource = this.images.resources.get(key)
@@ -479,18 +479,18 @@ export class ProjectsArea extends Area
                 resource = {}
                 resource.loaded = false
 
-                const loader = this.game.resourcesLoader.getLoader('textureKtx')
+                const loader = this.game.resourcesLoader.getLoader('texture')
 
                 loader.load(
                     path,
                     (loadedTexture) =>
                     {
                         resource.texture = loadedTexture
-                        resource.colorSpace = THREE.SRGBColorSpace
-                        resource.flipY = false
-                        resource.magFilter = THREE.LinearFilter
-                        resource.minFilter = THREE.LinearFilter
-                        resource.generateMipmaps = false
+                        resource.texture.colorSpace = THREE.SRGBColorSpace
+                        resource.texture.flipY = false
+                        resource.texture.magFilter = THREE.LinearFilter
+                        resource.texture.minFilter = THREE.LinearFilter
+                        resource.texture.generateMipmaps = false
 
                         resource.loaded = true
                         
@@ -1032,7 +1032,7 @@ export class ProjectsArea extends Area
         {
             if(this.navigation.current.url)
             {
-                window.open(this.navigation.current.url, '_blank')
+                window.open(this.navigation.current.url, '_blank', 'noopener,noreferrer')
             }
         }
     }
