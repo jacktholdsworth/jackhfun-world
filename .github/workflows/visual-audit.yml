@@ -1,0 +1,53 @@
+name: Visual comparison
+on:
+  push:
+    branches: [experiment/visual-audit]
+permissions:
+  contents: read
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: npm install --ignore-scripts && npm run build
+      - run: npm install --no-save --ignore-scripts @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/world-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--enable-unsafe-webgpu','--disable-dev-shm-usage']});
+          const context=await browser.newContext({viewport:{width:1280,height:800},deviceScaleFactor:1});
+          const page=await context.newPage();
+          async function capture(name){
+            const b=await page.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:82,timeout:60000});
+            const s=b.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('AUDIT_IMAGE_'+name+' '+String(i/6000).padStart(3,'0')+' '+s.slice(i,i+6000));
+          }
+          await page.goto('http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+          await page.locator('#loading').waitFor({state:'hidden',timeout:25000});
+          await page.waitForTimeout(1000);
+          await capture('JACK_OVERVIEW');
+          await page.locator('#start-explore').click();
+          await page.waitForTimeout(1200);
+          await capture('JACK_DRIVING');
+          await page.close();
+          const original=await context.newPage();
+          original.on('pageerror',e=>console.log('ORIGINAL_ERROR',String(e)));
+          original.on('requestfailed',r=>console.log('REQUEST_FAILED',r.url().slice(0,180),r.failure()?.errorText));
+          await original.goto('https://bruno-simon.com/',{waitUntil:'domcontentloaded',timeout:60000});
+          console.log('ORIGINAL_URL',original.url());
+          for(let i=0;i<8;i++){await original.waitForTimeout(4500);await original.keyboard.press('Enter').catch(()=>{});if(i===3||i===7){let b=await original.screenshot({path:'screenshots/BRUNO_'+i+'.jpg',type:'jpeg',quality:82,timeout:60000});const s=b.toString('base64');for(let j=0;j<s.length;j+=6000)console.log('AUDIT_IMAGE_BRUNO_'+i+' '+String(j/6000).padStart(3,'0')+' '+s.slice(j,j+6000))}}
+          await original.keyboard.down('ArrowUp');await original.waitForTimeout(3000);await original.keyboard.up('ArrowUp');await original.waitForTimeout(700);
+          const b=await original.screenshot({path:'screenshots/BRUNO_DRIVING.jpg',type:'jpeg',quality:82,timeout:60000});const s=b.toString('base64');for(let j=0;j<s.length;j+=6000)console.log('AUDIT_IMAGE_BRUNO_DRIVING '+String(j/6000).padStart(3,'0')+' '+s.slice(j,j+6000));
+          await browser.close();
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-comparison
+          path: screenshots/
+          retention-days: 3
