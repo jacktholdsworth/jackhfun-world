@@ -10,9 +10,9 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const coarse=matchMedia('(pointer: coarse)').matches;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
-const P={grass:0xa8bc82,grass2:0xb8c896,stone:0xc9b99a,roof:0x69716b,road:0xe4d2a4,water:0x79aeb1,wood:0x927c58,ink:0x485448};
+const P={grass:0x92ad70,grass2:0xa5bc82,stone:0xc9b99a,roof:0x69716b,road:0xd9c298,water:0x71a4a9,wood:0x927c58,ink:0x485448};
 let renderer,scene,camera,routeLine,car,carWheels=[],mapPins=[],mailMeshes=[],sheep=[],train,active=true,overview=true,ready=false,selected=null,nearby=null,path=[],speed=0,heading=0,position=new THREE.Vector3(spawn.x,0,spawn.z),viewTarget=new THREE.Vector3(),camOffset=new THREE.Vector3(24,43,43);
-const obstacles=worldObstacles(),materials=new Map(),keys=new Set(),temp=new THREE.Vector3(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),pointer=new THREE.Vector2();
+const obstacles=worldObstacles(),roadRects=[],materials=new Map(),keys=new Set(),temp=new THREE.Vector3(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),pointer=new THREE.Vector2();
 const challenge={state:'idle',day:null,spots:[],collected:new Set(),start:0,finish:0};
 let seed=1691;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 function mat(c){if(!materials.has(c))materials.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.92}));return materials.get(c)}
@@ -38,7 +38,8 @@ function house(x,z,w,d,h,wall,roof=P.roof,front=1){
 function tree(x,z,size=1,colour=0x638d5d){const g=group(x,z);mesh(cylGeo,0x806649,0,size*.7,0,size*.16,size*1.4,size*.16,g);for(const [dx,dy,dz,s] of [[0,1.8,0,1.0],[-.38,1.38,.05,.66],[.4,1.4,.2,.68]])mesh(sphereGeo,colour,dx*size,dy*size,dz*size,s*size,s*size,s*size,g);return g}
 function pine(x,z,s){const g=group(x,z);cyl(0x79694b,0,s*.45,0,s*.13,s*.9,g);for(let i=0;i<3;i++)mesh(coneGeo,i===2?0x759361:0x527b59,0,s*(.9+i*.5),0,s*(.85-i*.19),s*1.25,s*(.85-i*.19),g);return g}
 function fence(x1,z1,x2,z2){const g=group();let len=Math.hypot(x2-x1,z2-z1),a=Math.atan2(x2-x1,z2-z1);let n=Math.ceil(len/2);for(let i=0;i<=n;i++){let t=i/n;box(0xaca181,lerp(x1,x2,t),.45,lerp(z1,z2,t),.2,.9,.2,g)}for(let y of [.33,.68]){let m=box(0xb7aa86,(x1+x2)/2,y,(z1+z2)/2,.13,.14,len,g);m.rotation.y=a}return g}
-function road(x,z,w,d){box(P.road,x,.018,z,w,.055,d,scene,false)}
+function road(x,z,w,d){roadRects.push({x,z,w,d});box(P.road,x,.018,z,w,.055,d,scene,false)}
+function roadAt(x,z){return roadRects.some(r=>Math.abs(x-r.x)<=r.w/2&&Math.abs(z-r.z)<=r.d/2)}
 function stepping(x,z){for(let i=0;i<3;i++)box(0xb9ae8c,x,.055,z+i*.45,.78,.07,.29,scene,false)}
 function lamp(x,z){cyl(0x586252,x,1.1,z,.055,2.2);box(0x6a6d55,x,2.15,z,.55,.13,.23);box(0xf6d797,x+.15,2,z,.24,.28,.24)}
 function sign(x,z,col){cyl(0x927c58,x,.65,z,.1,1.3);box(col,x,1.35,z,1.45,.58,.13);box(0xe9d9b7,x,1.35,z+.075,1.12,.06,.015)}
@@ -173,11 +174,11 @@ function startRun(){
   const g=group(x,z);const envelope=box(0xf7e4b7,0,.8,0,.86,.54,.11,g);box(0xa97147,0,.8,.063,.20,.14,.02,g);const pedestal=mesh(new THREE.TorusGeometry(.7,.065,6,18),0xc69b55,0,.08,0,1,1,1,g,false);pedestal.rotation.x=-Math.PI/2;
   const c=document.createElementNS('http://www.w3.org/2000/svg','circle');c.setAttribute('cx',x);c.setAttribute('cy',z);c.setAttribute('r',1.45);c.setAttribute('fill','#a6533e');$('map-mail').append(c);mailMeshes.push({i,g,envelope,c});
  }
- $('challenge-action').textContent='Cancel run';$('mission').textContent='Drive to the five letters. The clock starts on your first move.';showBest();announce('Post run ready. Collect five letters.');
+ $('challenge-action').textContent='Cancel run';$('mission').textContent='Choose your route. Roads are faster than fields; the clock starts on your first move.';showBest();announce('Post run ready. Collect five letters.');
 }
 function cancelRun(){path=[];clearMail();challenge.state='idle';challenge.collected.clear();$('score').textContent='5 letters · daily route';$('mission').textContent='Collect the letters and bring them back to the village.';$('challenge-action').textContent='Start run';showBest()}
 function updateRun(now,moving){
- if(challenge.state==='armed'&&moving){challenge.state='running';challenge.start=now;$('mission').textContent='Collect all five, then return to the red postbox.'}
+ if(challenge.state==='armed'&&moving){challenge.state='running';challenge.start=now;$('mission').textContent='Roads are quicker. Collect five letters, then return to the postbox.'}
  if(challenge.state!=='running')return;
  for(const m of mailMeshes){if(challenge.collected.has(m.i))continue;m.g.position.y=.14*Math.sin(now/300+m.i);m.g.rotation.y=now/950+m.i;
   if(Math.hypot(m.g.position.x-position.x,m.g.position.z-position.z)<1.55){challenge.collected.add(m.i);m.g.visible=false;m.c.remove();announce('Letter '+challenge.collected.size+' of 5 collected');if(challenge.collected.size===5)$('mission').textContent='All letters collected. Return to the red postbox.'}
@@ -190,7 +191,7 @@ function resetCar(){position.set(spawn.x,0,spawn.z);path=[];keys.clear();speed=0
 function resize(){if(!renderer||!active)return;const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();updateCamera(1,true)}
 function updateCamera(dt,instant=false){
  const aspect=Math.max(.4,stage.clientWidth/Math.max(1,stage.clientHeight));const portrait=aspect<.9;
- const size=overview?Math.max(61,74/aspect):Math.max(26,25/aspect);
+ const size=overview?Math.max(67,93/aspect):Math.max(26,25/aspect);
  const half=size/2;camera.left=-half*aspect;camera.right=half*aspect;camera.top=half;camera.bottom=-half;camera.updateProjectionMatrix();
  const target=overview?new THREE.Vector3(0,0,0):position;
  if(instant||reduce)viewTarget.copy(target);else viewTarget.lerp(target,1-Math.exp(-dt*5));
@@ -210,11 +211,12 @@ function step(now){
  const dt=clamp((now-last)/1000,0,.05);last=now;if(!active||!ready)return;simTime+=dt;
  let dx=0,dz=0;const side=(keys.has('right')?1:0)-(keys.has('left')?1:0),forward=(keys.has('up')?1:0)-(keys.has('down')?1:0);
  if(side||forward){path=[];overview=false;dx=side*.873-forward*.487;dz=-side*.487-forward*.873}
- else if(path.length){const p=path[0];dx=p.x-position.x;dz=p.z-position.z;if(Math.hypot(dx,dz)<.38){path.shift();dx=0;dz=0}}
+ else if(path.length){const p=path[0];dx=p.x-position.x;dz=p.z-position.z;if(Math.hypot(dx,dz)<.045){position.set(p.x,0,p.z);path.shift();dx=0;dz=0}}
  const moving=Math.hypot(dx,dz)>.05;
- speed=lerp(speed,moving?7.2:0,1-Math.exp(-dt*(moving?9:13)));
+ const surface=roadAt(position.x,position.z)?9.4:6.4;
+ speed=lerp(speed,moving?surface:0,1-Math.exp(-dt*(moving?9:13)));
  if(moving){const length=Math.hypot(dx,dz);dx/=length;dz/=length;const a=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(a-heading),Math.cos(a-heading));heading+=delta*Math.min(1,dt*13);
-  const sx=dx*speed*dt,sz=dz*speed*dt;if(isFree(position.x+sx,position.z+sz)){position.x+=sx;position.z+=sz}else{if(isFree(position.x+sx,position.z))position.x+=sx;if(isFree(position.x,position.z+sz))position.z+=sz}
+  const distance=path.length?Math.min(speed*dt,length):speed*dt;const sx=dx*distance,sz=dz*distance;if(isFree(position.x+sx,position.z+sz)){position.x+=sx;position.z+=sz}else if(path.length){const goal=path.at(-1);path=routeTo(goal.x,goal.z);if(path.length&&Math.hypot(path[0].x-position.x,path[0].z-position.z)<.045)path.shift()}else{if(isFree(position.x+sx,position.z))position.x+=sx;if(isFree(position.x,position.z+sz))position.z+=sz}
  }
  car.position.copy(position);car.rotation.y=heading;for(const w of carWheels)w.rotation.x+=speed*dt/.3;
  if(!reduce){train.position.x=((simTime*2.1+10)%64)-32;for(const s of sheep){s.g.position.x=s.x+Math.sin(simTime*.27+s.phase)*.42;s.g.position.z=s.z+Math.cos(simTime*.18+s.phase)*.28;s.g.rotation.y=Math.sin(simTime*.22+s.phase)*.7}}
@@ -226,7 +228,7 @@ function installControls(){
  addEventListener('keyup',e=>{const k=keymap[e.key];if(k)keys.delete(k)});addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();last=performance.now();if(document.hidden&&challenge.state==='running'){cancelRun();announce('Run cancelled while the page was hidden.')}});
  for(const b of document.querySelectorAll('[data-dir]')){const dir=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(dir)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(dir));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keys.add(dir)}});b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keys.delete(dir)}})}
  let down=null;canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(down.x-e.clientX,down.y-e.clientY)>12)return;const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(ground,temp)){path=routeTo(temp.x,temp.z);overview=false}down=null});
- const map=$('map');map.addEventListener('pointerup',e=>{if(!ready||!active)return;const p=map.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=map.getScreenCTM();if(!matrix)return;const q=p.matrixTransform(matrix.inverse());path=routeTo(q.x,q.y);overview=false});
+ const map=$('map');map.addEventListener('click',e=>{if(!ready||!active)return;let x,z;if(e.target.tagName.toLowerCase()==='circle'&&e.target.id!=='map-player'){x=Number(e.target.getAttribute('cx'));z=Number(e.target.getAttribute('cy'))}else{const p=map.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=map.getScreenCTM();if(!matrix)return;const q=p.matrixTransform(matrix.inverse());x=q.x;z=q.y}if(!Number.isFinite(x)||!Number.isFinite(z))return;path=routeTo(x,z);overview=false;announce(path.length?'Route set':'No route available')});
  $('zoom').onclick=()=>{overview=!overview;announce(overview?'Overview':'Follow view')};$('home').onclick=()=>{if(challenge.state==='running'||challenge.state==='armed')cancelRun();resetCar();overview=true;announce('Returned to village')};
  $('near').onclick=()=>{if(nearby)setPlace(nearby)};$('challenge-action').onclick=()=>{if(challenge.state==='running'||challenge.state==='armed')cancelRun();else startRun()};
  $('start-explore').onclick=()=>{$('place').hidden=true;overview=false;announce('Use the driving controls or tap the ground.')};
@@ -234,11 +236,11 @@ function installControls(){
 }
 function init(){
  scene=new THREE.Scene();scene.background=new THREE.Color(0xd9e4d1);scene.fog=new THREE.Fog(0xd9e4d1,105,185);
- renderer=new THREE.WebGLRenderer({canvas,antialias:!coarse,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.4:1.75));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.18;
+ renderer=new THREE.WebGLRenderer({canvas,antialias:!coarse,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,coarse?1.4:1.75));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.03;
  renderer.shadowMap.enabled=!coarse;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
  camera=new THREE.OrthographicCamera(-40,40,40,-40,.1,220);
- scene.add(new THREE.HemisphereLight(0xfff6df,0x70805e,2.15));
- const sun=new THREE.DirectionalLight(0xffead0,3.0);sun.position.set(-29,48,21);sun.castShadow=!coarse;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-44,right:44,top:39,bottom:-39,near:1,far:100});sun.shadow.normalBias=.035;scene.add(sun);
+ scene.add(new THREE.HemisphereLight(0xfff6df,0x70805e,1.8));
+ const sun=new THREE.DirectionalLight(0xffead0,2.45);sun.position.set(-29,48,21);sun.castShadow=!coarse;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-44,right:44,top:39,bottom:-39,near:1,far:100});sun.shadow.normalBias=.035;scene.add(sun);
  buildTerrain();buildVillage();batchScenery();buildCar();buildRouteLine();setLabels();installControls();ready=true;resize();showBest();$('loading').hidden=true;events.on('tick',step);renderer.setAnimationLoop(now=>events.trigger('tick',[now]));
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;selectMode(false);announce('Graphics unavailable. All games remain available in the list.');$('world-mode').disabled=true});
 }
