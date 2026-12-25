@@ -255,6 +255,6 @@ function init(){
  buildTerrain();buildVillage();batchScenery();buildCar();buildRouteLine();setLabels();installControls();ready=true;resize();showBest();$('loading').hidden=true;events.on('tick',step);renderer.setAnimationLoop(now=>events.trigger('tick',[now]));
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;selectMode(false);announce('Graphics unavailable. All games remain available in the list.');$('world-mode').disabled=true});
 }
-createShelf();
+createShelf();shelf.hidden=true;
 $('world-mode').onclick=()=>selectMode(true);$('shelf-mode').onclick=()=>selectMode(false);$('skip').onclick=e=>{e.preventDefault();selectMode(false)};
 try{init()}catch(e){console.error('World failed to initialise',e);ready=false;selectMode(false);$('world-mode').disabled=true;const note=el('p','notice','The 3D village is unavailable on this device. You can still play every game below.');shelf.prepend(note)}
