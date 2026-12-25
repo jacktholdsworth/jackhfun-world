@@ -3,6 +3,9 @@ on:
   push:
     branches: [experiment/rebuild]
   workflow_dispatch:
+concurrency:
+  group: world-rebuild
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -17,6 +20,10 @@ jobs:
       - run: npm install --ignore-scripts
       - run: npm run build
       - run: npm audit --omit=dev --audit-level=high
+      - run: |
+          npm audit --json > /tmp/world-audit.json || true
+          node -e "const a=require('/tmp/world-audit.json');for(const [n,v] of Object.entries(a.vulnerabilities||{})) console.log('WORLD_AUDIT',n,v.severity,JSON.stringify(v.fixAvailable),JSON.stringify(v.via))"
+          node -e "const b=require('fs').readFileSync('package-lock.json').toString('base64');for(let i=0;i<b.length;i+=6000)console.log('WORLD_LOCK',String(i/6000).padStart(3,'0'),b.slice(i,i+6000))"
       - run: npm install --no-save --ignore-scripts @playwright/test@1.64.1
       - run: npx playwright install --with-deps chromium
       - run: npx playwright test
