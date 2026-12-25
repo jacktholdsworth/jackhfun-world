@@ -221,12 +221,12 @@ let last=performance.now(),simTime=0;
 function move(dt){
  let dx=0,dz=0;const side=(keys.has('right')?1:0)-(keys.has('left')?1:0),forward=(keys.has('up')?1:0)-(keys.has('down')?1:0);
  if(side||forward){path=[];overview=false;dx=side*.873-forward*.487;dz=-side*.487-forward*.873}
- else if(path.length){const p=path[0];dx=p.x-position.x;dz=p.z-position.z;if(Math.hypot(dx,dz)<.045){position.set(p.x,0,p.z);path.shift();dx=0;dz=0}}
+ else if(path.length){const p=path[0];dx=p.x-position.x;dz=p.z-position.z;if(Math.hypot(dx,dz)<=.05){position.set(p.x,0,p.z);path.shift();dx=0;dz=0}}
  const moving=Math.hypot(dx,dz)>.05;
  const surface=roadAt(position.x,position.z)?9.4:6.4;
  speed=lerp(speed,moving?surface:0,1-Math.exp(-dt*(moving?9:13)));
  if(moving){const length=Math.hypot(dx,dz);dx/=length;dz/=length;const a=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(a-heading),Math.cos(a-heading));heading+=delta*Math.min(1,dt*13);
-  const distance=path.length?Math.min(speed*dt,length):speed*dt;const sx=dx*distance,sz=dz*distance;if(navLineFree(position,{x:position.x+sx,z:position.z+sz},obstacles)){position.x+=sx;position.z+=sz}else if(path.length){const goal=path.at(-1);path=routeTo(goal.x,goal.z);if(path.length&&Math.hypot(path[0].x-position.x,path[0].z-position.z)<.045)path.shift()}else{if(navLineFree(position,{x:position.x+sx,z:position.z},obstacles))position.x+=sx;if(navLineFree(position,{x:position.x,z:position.z+sz},obstacles))position.z+=sz}
+  const distance=path.length?Math.min(speed*dt,length):speed*dt;const sx=dx*distance,sz=dz*distance;if(navLineFree(position,{x:position.x+sx,z:position.z+sz},obstacles)){position.x+=sx;position.z+=sz}else if(path.length){const goal=path.at(-1);path=routeTo(goal.x,goal.z);if(path.length&&Math.hypot(path[0].x-position.x,path[0].z-position.z)<=.05)path.shift()}else{if(navLineFree(position,{x:position.x+sx,z:position.z},obstacles))position.x+=sx;if(navLineFree(position,{x:position.x,z:position.z+sz},obstacles))position.z+=sz}
  }
  return moving;
 }
