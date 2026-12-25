@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "status": "proposed",
   "coordinateSystem": {
     "units": "nominal metres",
@@ -100,7 +100,7 @@
           -3
         ],
         [
-          -5,
+          -3.5,
           -3
         ]
       ],
@@ -110,7 +110,7 @@
           4
         ],
         [
-          -5,
+          -4.75,
           4
         ]
       ]
@@ -168,7 +168,8 @@
           ]
         ]
       }
-    ]
+    ],
+    "loopLength": 59.676
   },
   "notes": [
     "All coordinates are design-local. Survey terrain and compute transform before integrating.",

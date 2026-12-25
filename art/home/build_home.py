@@ -85,6 +85,18 @@ def cottage():
     cube('Forest door',x,z+3.20,1.12,1.10,.10,2.03,'forest',g,.025)
     cube('Door lintel',x,z+3.15,2.35,1.7,.3,.20,'stoneLight',g,.04)
     cube('Porch step',x,z+3.37,.15,1.9,.6,.24,'stoneLight',g,.03)
+    # Side elevation: window trim and stone quoins make the cottage read from
+    # the actual arrival angle instead of only its front facade.
+    for zz in [z-1.25,z+1.25]:
+        cube('Side recess',x+4.54,zz,1.76,.12,1.03,1.12,'wood',g,.03)
+        cube('Side amber pane',x+4.615,zz,1.76,.035,.86,.94,'amber',g,.01)
+        cube('Side mullion',x+4.65,zz,1.76,.04,.06,.98,'wood',g)
+        cube('Side transom',x+4.65,zz,1.76,.04,.88,.06,'wood',g)
+        cube('Side sill',x+4.60,zz,1.19,.26,1.24,.15,'stoneLight',g,.025)
+        cube('Side lintel',x+4.60,zz,2.39,.23,1.25,.17,'stoneLight',g,.025)
+    for row in range(8):
+        for zz in [z-2.82,z+2.82]:
+            cube('Corner dressed stone',x+4.51,zz,.36+row*.43,.14,.42 if row%2 else .62,.35,'stoneLight',g,.025)
     cube('Chimney',x-2.9,z-.7,5.28,.85,.85,2.1,'stoneDark',g,.045)
     cube('Chimney coping',x-2.9,z-.7,6.32,1.06,1.05,.15,'stoneLight',g,.025)
 def workshop():
@@ -95,6 +107,11 @@ def workshop():
     cube('Front beam',x+2.9,z,2.75,.30,4,.42,'wood',g,.025)
     for zz in [z-1.65,z+1.65]:cube('Front post',x+2.86,zz,1.4,.28,.28,2.8,'wood',g,.025)
     roof('Garage roof',x,z,6.5,4.55,2.96,3.6,g)
+    # Architectural side door and high window, visible in the approach.
+    cube('Side personnel door',x+.8,z+2.03,1.05,.88,.11,2.0,'forest',g,.03)
+    cube('Side window recess',x-1.25,z+2.03,1.65,1.08,.12,.68,'wood',g,.03)
+    cube('Side window glass',x-1.25,z+2.11,1.65,.92,.035,.52,'amber',g,.01)
+    cube('Side window mullion',x-1.25,z+2.15,1.65,.06,.045,.54,'wood',g)
     # Workbench faces open bay.
     cube('Workbench',x-2.1,z,1.0,.9,2.7,.14,'woodLight',g,.035)
     for zz in [z-1.1,z+1.1]:cube('Bench leg',x-2.1,zz,.53,.14,.15,.96,'wood',g,.02)
@@ -144,14 +161,40 @@ def flower(x,z):
 def route():
     g='H07 Blockout ground';cube('Local terrain slab',0,0,-.17,40,36,.3,'grass',g,.10)
     roads=layout['roads'];paths=[roads['loop'],*roads['spurs'],*[e['path'] for e in roads['reservedExits']]]
-    # Round unions at corners; surface is only a blockout reference, not runtime terrain.
+    # Single non-overlapping mesh clipped to the signed distance of the union
+    # of road capsules. Avoid coplanar discs/strips (z-fighting).
+    capsules=[]
     for i,path in enumerate(paths):
-        w=roads['width'] if i==0 else 3.7
-        for a,b in zip(path,path[1:]):segment('Lane',a,b,w,'gravel',g)
-        for a in path:disc('Rounded lane',*a,w/2,.025,'gravel',g)
-    disc('Spawn apron',0,9,3,.028,'gravel',g)
-    disc('Viewpoint pull-off',9,-14,1.65,.028,'gravel',g)
-    segment('Viewpoint link',(6,-12),(9,-14),3.0,'gravel',g)
+        radius=(roads['width'] if i==0 else 3.7)/2
+        for a,b in zip(path,path[1:]):capsules.append((a,b,radius))
+    capsules += [((0,9),(0,9),3),((9,-14),(9,-14),1.65),((6,-12),(9,-14),1.5)]
+    def sd(x,z):
+        best=1000
+        for a,b,r in capsules:
+            dx=b[0]-a[0];dz=b[1]-a[1];d=dx*dx+dz*dz
+            t=max(0,min(1,((x-a[0])*dx+(z-a[1])*dz)/d)) if d else 0
+            best=min(best,math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)-r)
+        return best
+    step=.25;nx=160;nz=144
+    samples={(i,j):(-20+i*step,-18+j*step,sd(-20+i*step,-18+j*step)) for i in range(nx+1) for j in range(nz+1)}
+    verts=[];faces=[];index={}
+    def vertex(x,z):
+        key=(round(x,6),round(z,6))
+        if key not in index:index[key]=len(verts);verts.append(loc(*key,.015))
+        return index[key]
+    def clip_triangle(poly):
+        pts=[]
+        for a,b in zip(poly,poly[1:]+poly[:1]):
+            if a[2]<=0:pts.append(a[:2])
+            if (a[2]<0)!=(b[2]<0):
+                t=a[2]/(a[2]-b[2]);pts.append((a[0]+t*(b[0]-a[0]),a[1]+t*(b[1]-a[1])))
+        ids=list(dict.fromkeys(vertex(*p) for p in pts))
+        for i in range(1,len(ids)-1):faces.append((ids[0],ids[i+1],ids[i]))
+    for i in range(nx):
+        for j in range(nz):
+            a,b,c,d=[samples[k] for k in [(i,j),(i+1,j),(i+1,j+1),(i,j+1)]]
+            clip_triangle([a,b,c]);clip_triangle([a,c,d])
+    mesh('Unified gravel lane',verts,faces,'gravel',g)
     wall((-16,-10),(-16,1));wall((-16,-10),(-5,-10));wall((-16,1),(-13,1))
     for x,z in [(-14,-2),(-12,-2),(-15,-8),(-6,-10),(-12,7),(-8,7),(5,4.15),(7,4.15)]:
         for i in range(8):flower(x+random.uniform(-.48,.48),z+random.uniform(-.36,.36))
