@@ -66,7 +66,7 @@ test('complete the daily courier run through map navigation, persist best and re
   await marker.click();
   try{
    await expect(page.locator('#map-route')).not.toHaveAttribute('points','',{timeout:3000});
-   await expect(page.locator('#map-mail circle[cx="'+target[0]+'"][cy="'+target[1]+'"]').toHaveCount(0,{timeout:35000});
+   await expect(page.locator(`#map-mail circle[cx="${target[0]}"][cy="${target[1]}"]`)).toHaveCount(0,{timeout:35000});
   }catch(e){console.log('WORLD_NAV_FAILURE',JSON.stringify({target,player:[await page.locator('#map-player').getAttribute('cx'),await page.locator('#map-player').getAttribute('cy')],route:await page.locator('#map-route').getAttribute('points'),score:await page.locator('#score').textContent(),message:await page.locator('#announcement').textContent()}));await capture(page,'FAILURE');throw e}
  }
  await expect(page.locator('#map-mail circle')).toHaveCount(0);
