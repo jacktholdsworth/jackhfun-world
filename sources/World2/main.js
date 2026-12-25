@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { Events } from '../Game/Events.js';
 import { isFree as navFree, routeTo as planRoute } from './navigation.js';
-import { HOME, destinations, spawn, dailyMail, ukDate, formatTime } from './catalog.js';
+import { HOME, destinations, spawn, dailyMail, ukDate, formatTime, villageFences, villageTrees, worldObstacles } from './catalog.js';
 
 const $=id=>document.getElementById(id);
 const stage=$('stage'), canvas=$('world'), shelf=$('shelf'), labelLayer=$('labels');
@@ -12,7 +12,7 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const P={grass:0xa8bc82,grass2:0xb8c896,stone:0xc9b99a,roof:0x69716b,road:0xe4d2a4,water:0x79aeb1,wood:0x927c58,ink:0x485448};
 let renderer,scene,camera,car,carWheels=[],mapPins=[],mailMeshes=[],sheep=[],train,active=true,overview=true,ready=false,selected=null,nearby=null,path=[],speed=0,heading=0,position=new THREE.Vector3(spawn.x,0,spawn.z),viewTarget=new THREE.Vector3(),camOffset=new THREE.Vector3(24,43,43);
-const obstacles=[],materials=new Map(),keys=new Set(),temp=new THREE.Vector3(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),pointer=new THREE.Vector2();
+const obstacles=worldObstacles(),materials=new Map(),keys=new Set(),temp=new THREE.Vector3(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),pointer=new THREE.Vector2();
 const challenge={state:'idle',day:null,spots:[],collected:new Set(),start:0,finish:0};
 let seed=1691;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
 function mat(c){if(!materials.has(c))materials.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.92}));return materials.get(c)}
@@ -21,7 +21,6 @@ function mesh(geo,c,x,y,z,sx,sy,sz,parent=scene,shadow=true){const m=new THREE.M
 function box(c,x,y,z,w,h,d,parent=scene,shadow=true){return mesh(boxGeo,c,x,y,z,w,h,d,parent,shadow)}
 function cyl(c,x,y,z,r,h,parent=scene){return mesh(cylGeo,c,x,y,z,r,h,r,parent)}
 function group(x=0,z=0,parent=scene){let g=new THREE.Group();g.position.set(x,0,z);parent.add(g);return g}
-function block(x,z,w,d){obstacles.push({x,z,hx:w/2+.65,hz:d/2+.65})}
 function house(x,z,w,d,h,wall,roof=P.roof,front=1){
  const g=group(x,z);box(wall,0,h/2,0,w,h,d,g);
  const shape=new THREE.Shape();shape.moveTo(-w/2-.25,0);shape.lineTo(w/2+.25,0);shape.lineTo(0,h*.45);shape.closePath();
@@ -34,7 +33,7 @@ function house(x,z,w,d,h,wall,roof=P.roof,front=1){
  box(0x9b8a73,-w*.28,h+.78,0,.65,1.9,.65,g);
  box(0xc6b49a,-w*.28,h+1.66,0,.82,.16,.82,g);
  box(0xa89875,0,.1,frontZ+front*.7,1.4,.2,1.2,g);
- block(x,z,w,d);return g
+ return g
 }
 function tree(x,z,size=1,colour=0x638d5d){const g=group(x,z);mesh(cylGeo,0x806649,0,size*.7,0,size*.16,size*1.4,size*.16,g);for(const [dx,dy,dz,s] of [[0,1.8,0,1.0],[-.38,1.38,.05,.66],[.4,1.4,.2,.68]])mesh(sphereGeo,colour,dx*size,dy*size,dz*size,s*size,s*size,s*size,g);return g}
 function pine(x,z,s){const g=group(x,z);cyl(0x79694b,0,s*.45,0,s*.13,s*.9,g);for(let i=0;i<3;i++)mesh(coneGeo,i===2?0x759361:0x527b59,0,s*(.9+i*.5),0,s*(.85-i*.19),s*1.25,s*(.85-i*.19),g);return g}
@@ -79,7 +78,7 @@ function buildVillage(){
  // Farm: stone barn, fenced pasture and a moving flock.
  g=house(-22,14,5.8,4.4,2.8,0xc1b391,0x7a795c,-1);
  box(0x7c654c,-22,.95,11.75,1.6,1.9,.09);sign(-24,9.1,0x7d8554);
- fence(-31,11,-26,11);fence(-31,11,-31,25);fence(-31,25,-13,25);fence(-13,19,-13,25);fence(-26,19,-13,19);
+ for(const f of villageFences)fence(...f);
  for(let i=0;i<8;i++)sheepAt(-29+rnd()*12,20+rnd()*3.8);
  for(let i=0;i<4;i++){const m=mesh(cylGeo,0xd4b66c,-29+i*.9,.4,14,.44,.7,.44);m.rotation.z=Math.PI/2}
  // Mill library: red brick, tall chimney, water wheel and an outdoor bench.
@@ -96,10 +95,29 @@ function buildVillage(){
  // Central green and postbox, the start/finish of the in-world challenge.
  box(0xc3ba9a,0,.05,8,6,.09,5,scene,false);cyl(0xa6533e,0,.72,10,.40,1.44);cyl(0xb6694f,0,1.48,10,.5,.18);box(0x3d4135,0,1.23,10.38,.45,.14,.04);box(0xf5dfb6,0,.85,10.39,.38,.28,.04);
  for(const [x,z] of [[-7,4],[7,4],[-14,-9],[14,-9],[-17,10],[17,10],[0,-16]])lamp(x,z);
- for(const [x,z] of [[-10,-15],[-9,-19],[10,-15],[12,17],[-9,15],[-4,16],[7,16],[10,-23],[-11,-24]])tree(x,z,1+rnd()*.45);
+ for(const [x,z] of villageTrees)tree(x,z,1+rnd()*.45);
  // Roadside benches, garden beds and a stone village sign.
  for(let x of [-4,4]){box(0x9f8963,x,.48,10,1.7,.14,.5);for(let dx of [-.6,.6])box(0x756b54,x+dx,.23,10,.12,.46,.38)}
  for(let x of [-5,5]){box(0x9c8d70,x,.16,11,2.5,.32,1.2);for(let i=0;i<6;i++)mesh(sphereGeo,[0x76935b,0xc18a6b,0xe2c472][i%3],x-1+i*.4,.47,11,.16,.25,.16)}
+}
+function batchScenery(){
+ scene.updateMatrixWorld(true);
+ const animated=new Set([train,...sheep.map(s=>s.g)]);
+ const batches=new Map();
+ scene.traverse(o=>{
+  if(!o.isMesh||Array.isArray(o.material))return;
+  for(let p=o;p;p=p.parent)if(animated.has(p))return;
+  const key=o.geometry.uuid+':'+o.material.uuid+':'+o.castShadow+':'+o.receiveShadow;
+  if(!batches.has(key))batches.set(key,[]);
+  batches.get(key).push(o);
+ });
+ for(const items of batches.values()){
+  if(items.length<3)continue;
+  const first=items[0],batch=new THREE.InstancedMesh(first.geometry,first.material,items.length);
+  batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
+  items.forEach((m,i)=>{batch.setMatrixAt(i,m.matrixWorld);m.removeFromParent()});
+  batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.computeBoundingBox();scene.add(batch);
+ }
 }
 function buildCar(){
  car=group(spawn.x,spawn.z);box(0x536d65,0,.49,0,1.12,.45,1.85,car);
@@ -206,7 +224,7 @@ function init(){
  camera=new THREE.OrthographicCamera(-40,40,40,-40,.1,220);
  scene.add(new THREE.HemisphereLight(0xfff6df,0x70805e,2.15));
  const sun=new THREE.DirectionalLight(0xffead0,3.0);sun.position.set(-29,48,21);sun.castShadow=!coarse;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-44,right:44,top:39,bottom:-39,near:1,far:100});sun.shadow.normalBias=.035;scene.add(sun);
- buildTerrain();buildVillage();buildCar();setLabels();installControls();ready=true;resize();showBest();$('loading').hidden=true;events.on('tick',step);renderer.setAnimationLoop(now=>events.trigger('tick',[now]));
+ buildTerrain();buildVillage();batchScenery();buildCar();setLabels();installControls();ready=true;resize();showBest();$('loading').hidden=true;events.on('tick',step);renderer.setAnimationLoop(now=>events.trigger('tick',[now]));
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;selectMode(false);announce('Graphics unavailable. All games remain available in the list.');$('world-mode').disabled=true});
 }
 createShelf();
