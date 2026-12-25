@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { destinations, spawn, mailSpots, dailyMail, ukDate, formatTime } from './catalog.js';
+import { destinations, spawn, mailSpots, dailyMail, ukDate, formatTime, worldObstacles } from './catalog.js';
 import { isFree, lineFree, routeTo } from './navigation.js';
-const obstacles=[[-22,-15,5,4.2],[20,-15,5.7,4.1],[-22,14,5.8,4.4],[21,14,6,5],[0,-24,7,4.3]].map(([x,z,w,d])=>({x,z,hx:w/2+.65,hz:d/2+.65}));
+const obstacles=worldObstacles();
 test('daily route is deterministic, distinct and contains five letters',()=>{
  const a=dailyMail('2026-12-25');assert.deepEqual(a,dailyMail('2026-12-25'));assert.equal(a.length,5);assert.equal(new Set(a.map(String)).size,5);assert.notDeepEqual(a,dailyMail('2026-12-26'));
 });
@@ -27,3 +27,5 @@ test('every daily mail spot and return postbox can be reached from every other s
 test('route planner goes around buildings instead of through them',()=>{
  const a={x:-22,z:-9},b={x:-22,z:-21};assert.equal(lineFree(a,b,obstacles),false);verify(a,b)
 });
+
+test('farm fence and tree trunks are physical obstacles',()=>{assert.equal(isFree(-20,25,obstacles),false);assert.equal(isFree(-10,-15,obstacles),false);verify(spawn,{x:-20,z:22})});
