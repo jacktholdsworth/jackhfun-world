@@ -27,3 +27,6 @@ export const homePoints=[
  {id:'map',x:8,z:.5,label:'World map',modal:'map'}
 ];
 export const crateSpawns=[[10.0,1,.33],[10.72,1,.33],[10.36,1,.96]];
+
+export const lanternSpawns=[[4.1,6.7],[-3.4,-6.3],[10,-4],[-10.5,6.8]];
+export const futureLandmarks=[{name:'Industry',x:36,z:-18,w:11,d:7,h:5},{name:'Observatory',x:22.5,z:-33,w:12,d:8,h:6.4}];

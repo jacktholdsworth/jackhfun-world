@@ -1,28 +1,41 @@
 import * as THREE from 'three/webgpu'
 import { Cycles } from './Cycles.js'
+import { Game } from '../Game.js'
 
-const presets = {
+const originalPresets = {
     day:   { revealColor: new THREE.Color('#5f7dff'), revealIntensity: 12, electricField: 0, temperature: 5, lightColor: new THREE.Color('#ffd2c2'), lightIntensity: 1.2, shadowColor: new THREE.Color('#6d3fff'), fogColorA: new THREE.Color('#00ffff'), fogColorB: new THREE.Color('#9b89ff'), fogNearRatio: 0.315, fogFarRatio: 1.25 },
     dusk:  { revealColor: new THREE.Color('#ff86d9'), revealIntensity: 5.55, electricField: 0.25, temperature: 0, lightColor: new THREE.Color('#ff8181'), lightIntensity: 1.2, shadowColor: new THREE.Color('#4e009c'), fogColorA: new THREE.Color('#3e53ff'), fogColorB: new THREE.Color('#ff4ce4'), fogNearRatio: 0, fogFarRatio: 1.25 },
     night: { revealColor: new THREE.Color('#b678ff'), revealIntensity: 10, electricField: 1, temperature: -7.5, lightColor: new THREE.Color('#3240ff'), lightIntensity: 3.8, shadowColor: new THREE.Color('#2f00db'), fogColorA: new THREE.Color('#10266f'), fogColorB: new THREE.Color('#490a42'), fogNearRatio: -0.85, fogFarRatio: 1 },
     dawn:  { revealColor: new THREE.Color('#ff9d9d'), revealIntensity: 4.85, electricField: 0.25, temperature: 0, lightColor: new THREE.Color('#ffa882'), lightIntensity: 1.2, shadowColor: new THREE.Color('#db004f'), fogColorA: new THREE.Color('#f885ff'), fogColorB: new THREE.Color('#ff7d24'), fogNearRatio: 0.3, fogFarRatio: 1.25 },
 }
 
+const homePresets=Object.fromEntries(Object.entries(originalPresets).map(([name,p])=>[name,{...p}]))
+const set=(name,light,shadow,fogA,fogB,intensity,near,far)=>Object.assign(homePresets[name],{lightColor:new THREE.Color(light),shadowColor:new THREE.Color(shadow),fogColorA:new THREE.Color(fogA),fogColorB:new THREE.Color(fogB),lightIntensity:intensity,fogNearRatio:near,fogFarRatio:far})
+set('day','#fff0d8','#7c8b83','#a6c3cb','#d3d6bf',1.16,.72,1.75)
+set('dusk','#ffd0a0','#827c94','#8996ad','#d6a67d',1.10,.45,1.5)
+set('night','#91abc9','#54647c','#24384d','#3d5066',.87,.35,1.45)
+set('dawn','#ffdfbd','#82909a','#9db4c2','#e4c5a7',1.05,.52,1.6)
+
 export class DayCycles extends Cycles
 {
     constructor()
     {
-        const forcedProgress = import.meta.env.VITE_DAY_CYCLE_PROGRESS ? parseFloat(import.meta.env.VITE_DAY_CYCLE_PROGRESS) : null
-        super('🕜 Day Cycles', 4 * 60, forcedProgress, false)
+        const home=Game.getInstance().homeTerrain
+        const mode=new URLSearchParams(location.search).get('light')
+        const forcedProgress = home && mode==='night' ? .47 : home && mode==='day' ? .06 : import.meta.env.VITE_DAY_CYCLE_PROGRESS ? parseFloat(import.meta.env.VITE_DAY_CYCLE_PROGRESS) : null
+        const duration=home?480:240
+        const offset=home ? .008-(Date.now()/1000/duration)%1 : 0
+        super('🕜 Day Cycles', duration, forcedProgress, false, offset)
     }
 
     get presets()
     {
-        return presets
+        return this.game.homeTerrain?homePresets:originalPresets
     }
 
     getKeyframesDescriptions()
     {
+        const presets=this.presets
         // Debug
         if(this.game.debug.active)
         {

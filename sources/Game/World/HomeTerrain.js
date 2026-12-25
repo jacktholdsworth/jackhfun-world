@@ -1,9 +1,9 @@
 import * as THREE from 'three/webgpu'
-import { color } from 'three/tsl'
+import { color, texture, uv } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { makeRaster, makePositions, terrainHeight, roadDistance } from './HomeTerrainData.js'
-import { fixedBoxes, homePoints, crateSpawns } from './HomeLayout.js'
+import { fixedBoxes, homePoints, crateSpawns, lanternSpawns, futureLandmarks } from './HomeLayout.js'
 
 export function installHomeTerrain(game){
  const texture=new THREE.DataTexture(makeRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
@@ -34,7 +34,7 @@ export function treeReferences(kind){
   if(terrainHeight(x,z)<-.08||roadDistance(x,z)<2.7)continue
   points.push([x,z])
  }
- return points.filter(([x,z],i)=>i%3===kind&&roadDistance(x,z)>2.3&&terrainHeight(x,z)>-.08&&!fixedBoxes.some(([,cx,cz,,w,,d])=>Math.abs(cx-x)<w/2+1.4&&Math.abs(cz-z)<d/2+1.4)).map(([x,z],i)=>{
+ return points.filter(([x,z],i)=>i%3===kind&&roadDistance(x,z)>2.3&&terrainHeight(x,z)>-.08&&!futureLandmarks.some(p=>Math.abs(p.x-x)<p.w/2+2&&Math.abs(p.z-z)<p.d/2+2)&&!fixedBoxes.some(([,cx,cz,,w,,d])=>Math.abs(cx-x)<w/2+1.4&&Math.abs(cz-z)<d/2+1.4)).map(([x,z],i)=>{
   const o=new THREE.Object3D();o.position.set(x,terrainHeight(x,z),z);o.rotation.y=(i*2.399+kind);o.updateMatrix();o.updateMatrixWorld(true);return o
  })
 }
@@ -50,8 +50,55 @@ export class HomeTerrainWorld{
    {type:'fixed',position:new THREE.Vector3(),friction:.65,restitution:.1,
     colliders:fixedBoxes.map(([,x,z,y,w,h,d])=>({shape:'cuboid',parameters:[w/2,h/2,d/2],position:{x,y,z},category:'object'}))})
   this.crates=crateSpawns.map(([x,z,y])=>this.makeCrate(x,z,y))
+  this.installDetails(convert)
   for(const p of homePoints)this.points[p.id]=this.point(p.x,p.z,p.label,()=>game.modals.open(p.modal))
   document.documentElement.dataset.jackHomeArchitecture='ready'
+ }
+ installDetails(convert){
+  const g=this.game,library=g.resources.homeDetails.scene
+  const modelFor=name=>{
+   const source=library.getObjectByName(name)
+   if(!source)throw Error('Missing Home detail '+name)
+   const model=source.clone(true)
+   model.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);o.castShadow=true;o.receiveShadow=true}})
+   return model
+  }
+  this.landmarks=futureLandmarks.map(p=>{
+   const model=modelFor(p.name)
+   const colliders=p.name==='Industry'?
+    [{shape:'cuboid',parameters:[3.9,2.2,2.65],position:{x:0,y:2.2,z:0},category:'object'},{shape:'cuboid',parameters:[.48,3.2,.48],position:{x:4.6,y:3.2,z:-1},category:'object'}]:
+    [{shape:'cylinder',parameters:[3.1,3.6],position:{x:0,y:3.1,z:0},category:'object'},{shape:'cuboid',parameters:[.46,2.8,.46],position:{x:4.4,y:2.8,z:0},category:'object'}]
+   return g.objects.add({model,updateMaterials:false},{type:'fixed',position:new THREE.Vector3(p.x,terrainHeight(p.x,p.z),p.z),friction:.6,colliders})
+  })
+  this.lanterns=lanternSpawns.map(([x,z])=>g.objects.add({model:modelFor('Lantern'),updateMaterials:false},{type:'fixed',position:new THREE.Vector3(x,terrainHeight(x,z),z),colliders:[{shape:'cuboid',parameters:[.22,.9,.22],position:{x:0,y:.9,z:0},category:'object'}]}))
+  const portrait=new THREE.Group();portrait.name='Pixel Jack plaque'
+  const frame=new THREE.Mesh(new THREE.BoxGeometry(1.16,1.27,.075),new MeshDefaultMaterial({colorNode:color('#355b47')}));
+  const sprite=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.085),this.spriteMaterial(g.resources.homeJackIdle))
+  sprite.position.z=.046;portrait.add(frame,sprite);portrait.position.set(-9.2,1.6,6.12);g.scene.add(portrait)
+  this.portrait=portrait;this.sprite=sprite;this.spriteIdle=sprite.material;this.spriteWave=this.spriteMaterial(g.resources.homeJackWave)
+  this.dog=modelFor('Mignon');this.dog.name='Mignon';this.dog.scale.setScalar(.78)
+  this.dog.position.set(-8.15,0,-.55);g.scene.add(this.dog)
+  const tail=this.dog.getObjectByName('MignonTail')
+  const reduced=matchMedia('(prefers-reduced-motion: reduce)')
+  let t=0,hello=0,wasNear=false
+  g.ticker.events.on('tick',()=>{
+   if(reduced.matches){this.sprite.material=this.spriteIdle;return}
+   if(g.reveal.step<2)return
+   t+=g.ticker.delta
+   const a=t*.35,x=-8.15+.55*Math.cos(a),z=-.55+.25*Math.sin(a)
+   this.dog.position.set(x,terrainHeight(x,z)+.012*Math.sin(t*9),z)
+   this.dog.rotation.y=-Math.atan2(.25*Math.cos(a),-.55*Math.sin(a))
+   if(tail)tail.rotation.y=.27*Math.sin(t*8)
+   const near=Math.hypot(g.player.position.x+9.2,g.player.position.z-6.12)<7
+   if(near&&!wasNear)hello=1
+   wasNear=near;hello=Math.max(0,hello-g.ticker.delta)
+   this.sprite.material=hello>0?this.spriteWave:this.spriteIdle
+  },9)
+  document.documentElement.dataset.jackHomeDetails='ready'
+ }
+ spriteMaterial(map){
+  const node=texture(map,uv())
+  return new MeshDefaultMaterial({colorNode:node.rgb,alphaNode:node.a,alphaTest:.45,hasWater:false,hasCoreShadows:false})
  }
  makeCrate(x,z,y){
   const model=new THREE.Group()

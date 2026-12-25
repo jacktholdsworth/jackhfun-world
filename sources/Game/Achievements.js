@@ -440,6 +440,8 @@ export class Achievements
                     this.globalProgress.update()
                     this.rewards.update()
 
+                    // The inherited achievements are not authored Home content.
+                    if(this.game.homeTerrain)return
                     // Confetti
                     if(this.game.world.confetti)
                     {

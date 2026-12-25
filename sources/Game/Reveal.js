@@ -231,6 +231,11 @@ export class Reveal
 
             this.game.menu.preopen()
             document.documentElement.dataset.jackWorldState = 'ready'
+            if(this.game.homeWelcomeWeather){
+                const g=this.game,start=g.ticker.elapsed
+                const release=()=>{if(g.ticker.elapsed-start>45||Math.hypot(g.player.position.x,g.player.position.z-9)>24){g.weather.override.end(8);g.ticker.events.off('tick',release)}}
+                g.ticker.events.on('tick',release,9)
+            }
 
             this.game.ticker.events.off('tick', this.update)
         }

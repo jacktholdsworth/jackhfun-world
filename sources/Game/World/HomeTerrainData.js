@@ -1,6 +1,7 @@
 // Original terrain design, in world coordinates (x east, z south).
 // Same 192 x 192 extent and 129 x 129 physics grid as the upstream engine.
 import layout from '../../../docs/world/home/layout.json' with { type: 'json' };
+import {fixedBoxes,lanternSpawns,futureLandmarks} from './HomeLayout.js';
 export const SIZE=192, GRID=128, CELL=1.5, HEIGHT_STEP=3/128;
 export const HEIGHT_OFFSET=64;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -35,7 +36,8 @@ export function rawHeight(x,z){
  // Flatten Home and route corridors; gradual transitions around tracks.
  const routeBlend=smooth(0.6,14,roadDistance(x,z));
  const dry=1-smooth(radius-11,radius+3,rr);
- return clamp(shore+relief*terrace*routeBlend*dry,-1.5,4.45);
+ const pads=futureLandmarks.reduce((f,p)=>Math.min(f,smooth(1.8,6,rectDistance(x,z,p.x,p.z,p.w,p.d))),1);
+ return clamp(shore+relief*terrace*routeBlend*dry*pads,-1.5,4.45);
 }
 export function heightByte(h){return clamp(Math.round(h/HEIGHT_STEP)+HEIGHT_OFFSET,0,255)}
 export function gridHeight(x,z){return (heightByte(rawHeight(x,z))-HEIGHT_OFFSET)*HEIGHT_STEP}
@@ -52,6 +54,10 @@ export function terrainChannels(x,z){
  for(const b of layout.buildings)grass*=smooth(0,.7,rectDistance(x,z,b.x,b.z,b.width+.5,b.depth+.5));
  grass*=smooth(0,.5,rectDistance(x,z,5,3,5.2,1.2));
  grass*=smooth(0,.5,rectDistance(x,z,8,-1,1.8,1));
+ for(const [,cx,cz,,w,,d] of fixedBoxes)grass*=smooth(0,.35,rectDistance(x,z,cx,cz,w+.15,d+.15));
+ for(const [cx,cz] of lanternSpawns)grass*=smooth(0,.3,rectDistance(x,z,cx,cz,.52,.52));
+ for(const p of futureLandmarks)grass*=smooth(0,.9,rectDistance(x,z,p.x,p.z,p.w,p.d));
+ grass*=smooth(0,.65,rectDistance(x,z,-8,-.7,4.2,2.25));
  // R: slab strength, G: grass, B: water depth, A: signed terrain elevation.
  return [Math.round((1-smooth(-.2,.6,d)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
 }

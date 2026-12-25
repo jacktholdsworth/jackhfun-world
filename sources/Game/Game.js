@@ -117,6 +117,11 @@ export class Game
         this.reveal = new Reveal()
         this.noises = new Noises()
         this.weather = new Weather()
+        if(this.homeTerrain && new URLSearchParams(location.search).get('weather') !== 'natural'){
+            this.weather.override.start({rain:0,snow:-.6,clouds:-.45,wind:.12,temperature:14,humidity:.48,electricField:0},0)
+            this.weather.update()
+            this.homeWelcomeWeather=true
+        }
         this.wind = new Wind()
         this.tracks = new Tracks()
         this.lighting = new Lighting()
@@ -155,7 +160,12 @@ export class Game
                 [ 'cherryTreesReferencesModel',            `cherryTrees/cherryTreesReferences${compressedModelSuffix}.glb${cb}`,                 'gltf' ],
                 [ 'sceneryModel',                          `scenery/scenery${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 [ 'jackLandmark', 'jack/models/jack-landmark.glb', 'gltf' ],
-                ...(this.homeTerrain ? [[ 'homeArchitecture', 'jack/models/home/home-architecture.glb', 'gltf' ]] : []),
+                ...(this.homeTerrain ? [
+                    [ 'homeArchitecture', 'jack/models/home/home-architecture.glb', 'gltf' ],
+                    [ 'homeDetails', 'jack/models/home/home-details.glb', 'gltf' ],
+                    [ 'homeJackIdle', 'jack/home/idle-hands-pockets.png', 'texture', (r) => {r.colorSpace=THREE.SRGBColorSpace;r.magFilter=THREE.NearestFilter;r.minFilter=THREE.NearestFilter;r.generateMipmaps=false;} ],
+                    [ 'homeJackWave', 'jack/home/wave.png', 'texture', (r) => {r.colorSpace=THREE.SRGBColorSpace;r.magFilter=THREE.NearestFilter;r.minFilter=THREE.NearestFilter;r.generateMipmaps=false;} ]
+                ] : []),
                 [ 'areasModel',                            `areas/areas${compressedModelSuffix}.glb${cb}`,                                       'gltf' ],
                 [ 'poleLightsModel',                       `poleLights/poleLights${compressedModelSuffix}.glb${cb}`,                             'gltf' ],
                 [ 'whisperFlameTexture',                   `whispers/whisperFlame.${compressedTextureExtension}${cb}`,                           compressedTextureFormat, (resource) => { resource.minFilter = THREE.LinearFilter; resource.magFilter = THREE.LinearFilter; resource.generateMipmaps = false } ],

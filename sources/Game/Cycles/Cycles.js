@@ -6,7 +6,7 @@ import gsap from 'gsap'
 
 export class Cycles
 {
-    constructor(name = 'Cycles', duration = 10, forcedProgress = null, manual = false)
+    constructor(name = 'Cycles', duration = 10, forcedProgress = null, manual = false, progressOffset = 0)
     {
         this.game = Game.getInstance()
 
@@ -20,7 +20,7 @@ export class Cycles
 
         this.name = name
         this.duration = duration
-        this.absoluteProgress = forcedProgress !== null ? forcedProgress : (Date.now() / 1000 / this.duration)
+        this.absoluteProgress = forcedProgress !== null ? forcedProgress : (Date.now() / 1000 / this.duration + progressOffset)
         this.newAbsoluteProgress = this.absoluteProgress
         this.progress = this.absoluteProgress % 1
         this.progressDelta = 1
@@ -47,7 +47,7 @@ export class Cycles
             },
             () =>
             {
-                return forcedProgress !== null ? forcedProgress : ((new Date()).getTime() / 1000 / this.duration)
+                return forcedProgress !== null ? forcedProgress : ((new Date()).getTime() / 1000 / this.duration + progressOffset)
             },
             manual
         )

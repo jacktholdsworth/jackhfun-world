@@ -336,7 +336,7 @@ export class View
         this.spherical.theta = Math.PI * 0.25
 
         this.spherical.radius = {}
-        this.spherical.radius.edges = { min: 15, max: this.game.homeTerrain ? (this.game.viewport.ratio < 1 ? 48 : 43) : 30 }
+        this.spherical.radius.edges = { min: 15, max: this.game.homeTerrain ? (this.game.viewport.ratio < 1 ? 51 : 46) : 30 }
         this.spherical.radius.current = lerp(this.spherical.radius.edges.min, this.spherical.radius.edges.max, 1 - this.zoom.smoothedRatio)
         this.spherical.radius.nonIdealRatioOffset = 9
 
@@ -637,6 +637,12 @@ export class View
         {
             this.focusPoint.position.x = this.focusPoint.trackedPosition.x
             this.focusPoint.position.z = this.focusPoint.trackedPosition.z
+            if(this.game.homeTerrain){
+                const d=Math.hypot(this.focusPoint.trackedPosition.x,this.focusPoint.trackedPosition.z-9)
+                const bias=Math.max(0,1-d/13)*Math.max(0,1-this.zoom.baseRatio*2)
+                this.focusPoint.position.x-=3.8*bias
+                this.focusPoint.position.z-=4.7*bias
+            }
         }
 
         if(this.focusPoint.magnet.active)
