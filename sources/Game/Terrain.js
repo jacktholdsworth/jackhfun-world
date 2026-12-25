@@ -82,7 +82,7 @@ export class Terrain
 
     setNodes()
     {
-        this.grassColorUniform = uniform(color('#b8b62e'))
+        this.grassColorUniform = uniform(color(this.game.homeTerrain ? '#81975b' : '#b8b62e'))
         this.tracksDelta = uniform(vec2(0))
 
         const worldPositionToUvNode = Fn(([position]) =>
@@ -110,8 +110,10 @@ export class Terrain
             // Dirt and water
             const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus()))
 
+            if(this.game.homeTerrain) baseColor.assign(mix(color('#b5a57d'),baseColor,terrainData.b.mul(6).clamp(0,1)))
             // Grass
             baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
+            if(this.game.homeTerrain) baseColor.assign(mix(baseColor,color('#d4bd96'),terrainData.r.mul(255/42).clamp(0,1)))
 
             return baseColor.rgb
         })
