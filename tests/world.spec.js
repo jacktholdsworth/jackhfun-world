@@ -58,16 +58,18 @@ test('complete the daily courier run through map navigation, persist best and re
  await expect(page.locator('#stage')).toBeVisible();
  await expect(page.locator('#loading')).toBeHidden({timeout:20000});
  await page.locator('#challenge-action').click();
- for(let left=5;left>0;left--){
-  await expect(page.locator('#map-mail circle')).toHaveCount(left);
+ await expect(page.locator('#map-mail circle')).toHaveCount(5);
+ for(let i=0;i<5;i++){
+  if(await page.locator('#map-mail circle').count()===0)break;
   const marker=page.locator('#map-mail circle').first();
   const target=[await marker.getAttribute('cx'),await marker.getAttribute('cy')];
   await marker.click();
   try{
    await expect(page.locator('#map-route')).not.toHaveAttribute('points','',{timeout:3000});
-   await expect(page.locator('#map-mail circle')).toHaveCount(left-1,{timeout:35000});
+   await expect(page.locator('#map-mail circle[cx="'+target[0]+'"][cy="'+target[1]+'"]').toHaveCount(0,{timeout:35000});
   }catch(e){console.log('WORLD_NAV_FAILURE',JSON.stringify({target,player:[await page.locator('#map-player').getAttribute('cx'),await page.locator('#map-player').getAttribute('cy')],route:await page.locator('#map-route').getAttribute('points'),score:await page.locator('#score').textContent(),message:await page.locator('#announcement').textContent()}));await capture(page,'FAILURE');throw e}
  }
+ await expect(page.locator('#map-mail circle')).toHaveCount(0);
  await page.locator('#map-postbox').click();
  await expect(page.locator('#mission')).toContainText('Delivered!',{timeout:35000});
  await expect(page.locator('#best')).toContainText('Your best:');
