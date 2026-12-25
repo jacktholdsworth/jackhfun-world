@@ -4,12 +4,13 @@ export const destinations = [
  {id:'same',name:'Same Same',place:'The picture house',description:'Link two pictures in as few taps as you can.',type:'Daily puzzle',url:HOME+'/games/same-same',x:20,z:-15,colour:0x688c9c},
  {id:'flock',name:'Flock Off!',place:'The sheep farm',description:'Bring the flock home across twenty fields.',type:'Sheepdog trial',url:HOME+'/games/flock-off',x:-22,z:14,colour:0x7d8554},
  {id:'writing',name:'Writing',place:'The mill library',description:'Ideas about AI, games and the people making them.',type:'Read',url:HOME+'/blog',x:21,z:14,colour:0xa96c55},
- {id:'lab',name:'Coming soon',place:'The workshop',description:'Double Take and Floaty are in development, not playable yet.',type:'In development',url:HOME+'/#play-now',x:0,z:-25,colour:0xa78a52}
+ {id:'lab',name:'Coming soon',place:'The workshop',description:'Double Take and Floaty are in development, not playable yet.',type:'In development',url:HOME+'/',x:0,z:-25,colour:0xa78a52}
 ];
+export const villageCottages=[[-9,-1,4.4,3.8,2.4],[9,-1,4.4,3.8,2.5]];
 export const villageFences=[[-31,11,-26,11],[-31,11,-31,25],[-31,25,-13,25],[-13,19,-13,25],[-26,19,-13,19]];
 export const villageTrees=[[-10,-15],[-9,-19],[10,-15],[12,17],[-9,15],[-4,16],[7,16],[10,-23],[-11,-24]];
 export function worldObstacles(){
- const boxes=[[-22,-15,5,4.2],[20,-15,5.7,4.1],[-22,14,5.8,4.4],[21,14,6,5],[0,-24,7,4.3]].map(([x,z,w,d])=>({x,z,hx:w/2+.65,hz:d/2+.65}));
+ const boxes=[[-22,-15,5,4.2],[20,-15,5.7,4.1],[-22,14,5.8,4.4],[21,14,6,5],[0,-24,7,4.3],...villageCottages.map(a=>a.slice(0,4))].map(([x,z,w,d])=>({x,z,hx:w/2+.65,hz:d/2+.65}));
  for(const [x1,z1,x2,z2] of villageFences)boxes.push({x:(x1+x2)/2,z:(z1+z2)/2,hx:Math.abs(x2-x1)/2+.55,hz:Math.abs(z2-z1)/2+.55});
  for(const [x,z] of villageTrees)boxes.push({x,z,hx:.6,hz:.6});
  return boxes;
