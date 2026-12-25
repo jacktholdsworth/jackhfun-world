@@ -215,7 +215,38 @@ def car():
         for zz in [8.15,9.85]:
             bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=.34,depth=.24,location=loc(xx,zz,.34),rotation=(0,math.pi/2,0))
             o=bpy.context.object;o.name='Tyre';assign(o,g,'metal')
-route();cottage();workshop();landmark();kiosk();car()
+def dress_home():
+    g='H12 Writing nook'
+    # Porch reading corner, outside the car's approach.
+    cube('Writing bench seat',-8.6,-1.68,.62,1.8,.55,.12,'woodLight',g,.025)
+    cube('Writing bench back',-8.6,-1.94,.95,1.8,.12,.52,'wood',g,.025)
+    for xx in [-9.25,-7.95]:cube('Bench leg',xx,-1.68,.31,.13,.42,.62,'wood',g,.015)
+    cube('Reading side table',-7.25,-1.65,.73,.64,.65,.11,'woodLight',g,.03)
+    cube('Table pedestal',-7.25,-1.65,.35,.16,.16,.65,'wood',g,.02)
+    cube('Closed book',-7.25,-1.65,.825,.38,.28,.09,'forest',g,.008)
+    cube('Book pages',-7.25,-1.51,.825,.33,.015,.055,'ivory',g)
+    cube('Notebook',-7.25,-1.63,.90,.30,.22,.045,'ivory',g,.005)
+    cube('Pencil',-7.13,-1.61,.94,.023,.20,.023,'brass',g,.004)
+    for x,z in [(-5.7,1.4),(-5.7,6.7),(-12.8,-2.4),(-7.1,-2.65)]:
+        cube('Planter',x,z,.22,.7,.56,.44,'wood','H10 Garden',.03)
+        cube('Potting soil',x,z,.455,.60,.46,.045,'soil','H10 Garden',.01)
+        for i in range(4):
+            xx=x+random.uniform(-.24,.24);zz=z+random.uniform(-.16,.16)
+            cube('Raised leaf stem',xx,zz,.58,.028,.028,.24,'leaf','H10 Garden')
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.1,location=loc(xx,zz,.74))
+            assign(bpy.context.object,'H10 Garden',random.choice(['pink','amber','ivory']))
+    # Roadside directional markers, far enough from road centre lines.
+    for label,x,z in [('INDUSTRY',18,-5),('LAB / FRONTIER',9,-17),('CULTURE',3.5,16),('WILDS',-17,13)]:
+        g='H15 Waymarkers'
+        cube('Sign post',x,z,.78,.14,.14,1.56,'wood',g,.025)
+        cube('Enamel waymarker',x,z,1.55,2.05,.14,.52,'forest',g,.05)
+        sign_text('Direction '+label,label,x,z+.085,1.55,.19,g)
+    # Finished garage fascia, visible from the east-facing entrance.
+    g='H02 Workshop'
+    cube('Workshop plaque',-7.02,4,2.76,.14,2.5,.4,'forest',g,.025)
+    t=sign_text('Workshop name','GAMES',-6.93,4,2.76,.30,g)
+    t.rotation_euler=(math.pi/2,0,math.pi/2)
+route();cottage();workshop();landmark();kiosk();dress_home();car()
 # Camera/render: preview only, not a proxy for runtime screenshot acceptance.
 scene=bpy.context.scene
 scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=16;scene.cycles.use_denoising=True;scene.render.resolution_x=1100;scene.render.resolution_y=800;scene.render.resolution_percentage=100
@@ -228,9 +259,10 @@ bpy.ops.object.light_add(type='AREA',location=(-12,2,15));fill=bpy.context.objec
 bpy.ops.object.camera_add(location=(32,-43,32));camera=bpy.context.object;camera.data.type='ORTHO';camera.data.ortho_scale=52;camera.rotation_euler=(Vector((0,0,1.1))-camera.location).to_track_quat('-Z','Y').to_euler();scene.camera=camera
 scene.view_settings.view_transform='AgX'
 bpy.ops.wm.save_as_mainfile(filepath=str(out/'home_blockout.blend'))
-scene.render.filepath=str(out/'home_overview.png');bpy.ops.render.render(write_still=True)
-camera.location=(16,-24,15);camera.data.ortho_scale=26;camera.rotation_euler=(Vector((-5,0,1.1))-camera.location).to_track_quat('-Z','Y').to_euler()
-scene.render.filepath=str(out/'home_arrival.png');bpy.ops.render.render(write_still=True)
+if os.environ.get('HOME_RUNTIME_ONLY')!='1':
+    scene.render.filepath=str(out/'home_overview.png');bpy.ops.render.render(write_still=True)
+    camera.location=(16,-24,15);camera.data.ortho_scale=26;camera.rotation_euler=(Vector((-5,0,1.1))-camera.location).to_track_quat('-Z','Y').to_euler()
+    scene.render.filepath=str(out/'home_arrival.png');bpy.ops.render.render(write_still=True)
 # Keep architecture assets separately exportable; merge repeated meshes by material
 # within each group to reduce draw calls. Source .blend remains editable.
 def export(name,group_names):
@@ -256,6 +288,7 @@ def export(name,group_names):
     for o in combined:o.select_set(True)
     bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_format='GLB',use_selection=True,export_yup=True,export_apply=True)
     bpy.ops.object.delete(use_global=False)
-export('home_blockout',[k for k in groups if not k.startswith('Reference vehicle')])
-export('home_architecture',['H01 Cottage','H02 Workshop','H03 Landmark','H04 Cabinet','H05 Kiosk','H06 Walls','H10 Garden','H11 Toys'])
+if os.environ.get('HOME_RUNTIME_ONLY')!='1':
+    export('home_blockout',[k for k in groups if not k.startswith('Reference vehicle')])
+export('home_architecture',['H01 Cottage','H02 Workshop','H03 Landmark','H04 Cabinet','H05 Kiosk','H06 Walls','H10 Garden','H12 Writing nook','H15 Waymarkers'])
 print('HOME_EXPORT_COMPLETE')

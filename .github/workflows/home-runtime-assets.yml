@@ -1,0 +1,64 @@
+name: Generate Home runtime assets
+on:
+  push:
+    branches: [world/home-integration]
+    paths: ['art/home/build_home.py','.github/workflows/home-runtime-assets.yml']
+permissions:
+  contents: read
+concurrency:
+  group: home-runtime-assets
+  cancel-in-progress: true
+jobs:
+  author:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    env:
+      HOME_RUNTIME_ONLY: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/build_home.py
+      - run: |
+          python - <<'PY'
+          import json,struct,pathlib,hashlib
+          p=pathlib.Path('art/home/output/home_architecture.glb')
+          b=p.read_bytes(); n,k=struct.unpack_from('<II',b,12); j=json.loads(b[20:20+n])
+          triangles=sum(j['accessors'][p['indices']]['count']//3 for m in j['meshes'] for p in m['primitives'])
+          draws=sum(len(m['primitives']) for m in j['meshes'])
+          assert len(b)<5*1024*1024 and triangles<=150000 and draws<=100
+          print('HOME_ASSET_METRICS',json.dumps(dict(bytes=len(b),triangles=triangles,draws=draws,sha256=hashlib.sha256(b).hexdigest())))
+          pathlib.Path('art/home/output/manifest.json').write_text(json.dumps(dict(bytes=len(b),triangles=triangles,draws=draws,sha256=hashlib.sha256(b).hexdigest()),indent=2)+'\n')
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: authored-home
+          path: art/home/output/
+          retention-days: 14
+  publish:
+    needs: author
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: world/home-integration
+      - uses: actions/download-artifact@v4
+        with:
+          name: authored-home
+          path: /tmp/home-assets
+      - name: Commit only generated model and manifest to the isolated branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p static/jack/models/home
+          cp /tmp/home-assets/home_architecture.glb static/jack/models/home/home-architecture.glb
+          cp /tmp/home-assets/manifest.json static/jack/models/home/manifest.json
+          git add static/jack/models/home/home-architecture.glb static/jack/models/home/manifest.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish generated Home Blender model and asset metrics"
+          git push origin HEAD:refs/heads/world/home-integration
