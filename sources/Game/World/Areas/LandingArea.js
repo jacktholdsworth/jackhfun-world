@@ -14,27 +14,58 @@ export class LandingArea extends Area
 
         this.localTime = uniform(0)
 
-        this.setLetters()
+        this.setJackLandmark()
         this.setKiosk()
         this.setControls()
         this.setBonfire()
         this.setAchievement()
     }
 
-    setLetters()
+    setJackLandmark()
     {
-        const references = this.references.items.get('letters')
-
-        for(const reference of references)
+        const letters = this.references.items.get('letters') || []
+        const original = letters.map(reference => reference.userData.object).filter(object => object && object.physical && object.visual)
+        if(!original.length) throw new Error('Missing landing landmark references')
+        const bounds = new THREE.Box3()
+        const center = new THREE.Vector3()
+        for(const object of original)
         {
-            const physical = reference.userData.object.physical
-            physical.colliders[0].setActiveEvents(this.game.RAPIER.ActiveEvents.CONTACT_FORCE_EVENTS)
-            physical.colliders[0].setContactForceEventThreshold(5)
-            physical.onCollision = (force, position) =>
-            {
-                this.game.audio.groups.get('hitBrick').playRandomNext(force, position)
-            }
+            object.visual.object3D.updateWorldMatrix(true, true)
+            bounds.union(new THREE.Box3().setFromObject(object.visual.object3D))
+            const p = object.physical.body.translation()
+            center.add(new THREE.Vector3(p.x, p.y, p.z))
         }
+        center.multiplyScalar(1 / original.length)
+        center.y = Number.isFinite(bounds.min.y) ? bounds.min.y : 0
+        const originalRotation = original[0].physical.body.rotation()
+        const rotation = new THREE.Quaternion(originalRotation.x, originalRotation.y, originalRotation.z, originalRotation.w)
+        const model = this.game.resources.jackLandmark.scene.clone(true)
+        model.name = 'Jack landmark'
+        const scale = 1.28
+        model.scale.setScalar(scale)
+        // Use the original world shader rather than an unlit imported material.
+        const materials = new Map()
+        model.traverse(child => {
+            if(!child.isMesh) return
+            const base = child.material
+            if(!materials.has(base)) materials.set(base, new MeshDefaultMaterial({colorNode: color(base.color), hasWater: true}))
+            child.material = materials.get(base)
+        })
+        // Remove both the inherited geometry and its physical bodies. Reset must
+        // not resurrect the previous identity.
+        for(const object of original)
+        {
+            this.game.objects.disable(object)
+            object.visual.parent = null
+            object.visual.object3D.visible = false
+        }
+        const landmark = this.game.objects.add(
+            {model, updateMaterials: false, castShadow: true, receiveShadow: true},
+            {type: 'fixed', position: center, rotation, friction: .65, restitution: .1,
+             colliders: [{shape:'cuboid',parameters:[2.4*scale,1.03*scale,.53*scale],position:{x:0,y:1.03*scale,z:0},category:'object'}]}
+        )
+        this.jackLandmark = landmark
+        document.documentElement.dataset.jackLandmark = 'true'
     }
 
     setKiosk()

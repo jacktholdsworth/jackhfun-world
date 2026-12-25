@@ -40,15 +40,19 @@ jobs:
           try{
             await page.goto('http://127.0.0.1:4173/?graphics=compat#skip',{waitUntil:'domcontentloaded'});
             await page.waitForFunction(()=>document.documentElement.dataset.jackWorldState==='ready'||document.documentElement.dataset.jackWorldState==='error',{},{timeout:150000});
-            const state=await page.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,loaded:document.documentElement.dataset.jackEngineLoaded,renderer:window.game?.rendering?.renderer?.backend?.constructor?.name,areas:Object.keys(window.game?.world?.areas||{}),player:window.game?.player?.position?.toArray(),projects:window.game?.world?.areas?.projects?.navigation?.current?.title}));
+            const state=await page.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,loaded:document.documentElement.dataset.jackEngineLoaded,renderer:window.game?.rendering?.renderer?.backend?.constructor?.name,areas:Object.keys(window.game?.world?.areas||{}),player:window.game?.player?.position?.toArray(),landmark:document.documentElement.dataset.jackLandmark,projects:window.game?.world?.areas?.projects?.navigation?.current?.title}));
             console.log('ENGINE_STATE',JSON.stringify(state));
             await capture('SPAWN');
             if(state.state!=='ready')throw Error('Engine did not initialise');
             if(state.projects!=='Few-Shot')throw Error('Incorrect game catalogue');
+            if(state.landmark!=='true')throw Error('Original landing landmark was not replaced');
             await page.keyboard.down('ArrowUp');await page.waitForTimeout(3500);await page.keyboard.up('ArrowUp');await page.waitForTimeout(500);await capture('DRIVE');
             console.log('ENGINE_PLAYER_AFTER',JSON.stringify(await page.evaluate(()=>window.game.player.position.toArray())));
-            await page.evaluate(()=>window.game.player.respawn('projects'));
-            await page.waitForTimeout(2500);await capture('WORKSHOP');
+            await page.evaluate(()=>{window.game.player.respawn('projects')});
+            await page.waitForFunction(()=>{const g=window.game;return g.player.position.distanceTo(g.respawns.getByName('projects').position)<8},{},{timeout:90000});
+            await page.waitForTimeout(2000);
+            await page.evaluate(()=>window.game.world.areas.projects.open());
+            await page.waitForTimeout(4500);await capture('WORKSHOP');
             if(errors.length)throw Error('Browser errors: '+errors.slice(0,3).join('; '));
           }catch(e){console.log('ENGINE_FAILURE',String(e));await capture('FAILURE').catch(()=>{});process.exitCode=1}finally{await browser.close()}
           JS
