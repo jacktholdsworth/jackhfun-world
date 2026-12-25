@@ -241,7 +241,29 @@ function step(now){
  updateRun(now,moving);updateCamera(dt);camera.updateMatrixWorld();updateLabels();drawRoute();renderer.render(scene,camera)
 }
 const keymap={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};
+function installChallengeDismiss(){
+ const panel=$('challenge');
+ const wrapper=el('div','challenge-wrapper');
+ wrapper.style.marginLeft='auto';
+ wrapper.style.display='flex';
+ wrapper.style.flexDirection='column';
+ wrapper.style.alignItems='flex-end';
+ panel.before(wrapper);wrapper.append(panel);
+ const close=el('button','close','×');close.type='button';close.setAttribute('aria-label','Close village post run');close.title='Cancel and close post run';
+ Object.assign(close.style,{float:'right',width:'44px',minHeight:'44px',padding:'0',fontSize:'22px',margin:'-4px -4px 4px 6px'});
+ panel.prepend(close);
+ const reopen=el('button','','Post run');reopen.type='button';reopen.hidden=true;reopen.setAttribute('aria-controls','challenge');reopen.setAttribute('aria-expanded','false');wrapper.append(reopen);
+ function dismiss(){
+  if(challenge.state==='armed'||challenge.state==='running')cancelRun();
+  panel.hidden=true;reopen.hidden=false;reopen.focus({preventScroll:true});
+  announce('Post run closed. Explore freely.');
+ }
+ close.addEventListener('click',dismiss);
+ reopen.addEventListener('click',()=>{reopen.hidden=true;panel.hidden=false;$('challenge-action').focus({preventScroll:true})});
+ close.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();dismiss()}});
+}
 function installControls(){
+ installChallengeDismiss();
  addEventListener('keydown',e=>{if(!active||!ready||e.ctrlKey||e.metaKey||e.altKey||['INPUT','TEXTAREA'].includes(e.target.tagName))return;const k=keymap[e.key];if(k){e.preventDefault();keys.add(k)}else if(e.key.toLowerCase()==='e'&&nearby){e.preventDefault();setPlace(nearby)}else if(e.key==='Escape'){keys.clear();path=[];selected=null;$('place').hidden=true}});
  addEventListener('keyup',e=>{const k=keymap[e.key];if(k)keys.delete(k)});addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();last=performance.now();if(document.hidden&&challenge.state==='running'){cancelRun();announce('Run cancelled while the page was hidden.')}});
  for(const b of document.querySelectorAll('[data-dir]')){const dir=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(dir)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(dir));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keys.add(dir)}});b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keys.delete(dir)}})}
