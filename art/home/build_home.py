@@ -175,8 +175,11 @@ def car():
 route();cottage();workshop();landmark();kiosk();car()
 # Camera/render: preview only, not a proxy for runtime screenshot acceptance.
 scene=bpy.context.scene
-scene.render.engine='BLENDER_EEVEE_NEXT';scene.render.resolution_x=1100;scene.render.resolution_y=800;scene.render.resolution_percentage=100
+scene.render.engine='CYCLES';scene.cycles.device='CPU';scene.cycles.samples=16;scene.cycles.use_denoising=True;scene.render.resolution_x=1100;scene.render.resolution_y=800;scene.render.resolution_percentage=100
 scene.world.color=(.19,.23,.28)
+scene.world.use_nodes=True
+scene.world.node_tree.nodes.get('Background').inputs[0].default_value=(.19,.23,.28,1)
+scene.world.node_tree.nodes.get('Background').inputs[1].default_value=.5
 bpy.ops.object.light_add(type='SUN',location=(0,0,20));sun=bpy.context.object;sun.rotation_euler=(math.radians(28),math.radians(-32),math.radians(-38));sun.data.energy=3.0;sun.data.angle=.12
 bpy.ops.object.light_add(type='AREA',location=(-12,2,15));fill=bpy.context.object;fill.data.energy=1500;fill.data.shape='DISK';fill.data.size=14
 bpy.ops.object.camera_add(location=(32,-43,32));camera=bpy.context.object;camera.data.type='ORTHO';camera.data.ortho_scale=52;camera.rotation_euler=(Vector((0,0,1.1))-camera.location).to_track_quat('-Z','Y').to_euler();scene.camera=camera
