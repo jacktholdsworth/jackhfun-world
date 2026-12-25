@@ -1,0 +1,12 @@
+{
+  "bytes": 487268,
+  "triangles": 5766,
+  "draws": 23,
+  "sha256": "265e44ae04705f59cbfff235ebf688ec1db18cc8ba038884b5e6990341e4899e",
+  "roots": [
+    "Industry",
+    "Lantern",
+    "Mignon",
+    "Observatory"
+  ]
+}
