@@ -60,8 +60,13 @@ test('complete the daily courier run through map navigation, persist best and re
  await page.locator('#challenge-action').click();
  for(let left=5;left>0;left--){
   await expect(page.locator('#map-mail circle')).toHaveCount(left);
-  await page.locator('#map-mail circle').first().click();
-  await expect(page.locator('#map-mail circle')).toHaveCount(left-1,{timeout:35000});
+  const marker=page.locator('#map-mail circle').first();
+  const target=[await marker.getAttribute('cx'),await marker.getAttribute('cy')];
+  await marker.click();
+  try{
+   await expect(page.locator('#map-route')).not.toHaveAttribute('points','',{timeout:3000});
+   await expect(page.locator('#map-mail circle')).toHaveCount(left-1,{timeout:35000});
+  }catch(e){console.log('WORLD_NAV_FAILURE',JSON.stringify({target,player:[await page.locator('#map-player').getAttribute('cx'),await page.locator('#map-player').getAttribute('cy')],route:await page.locator('#map-route').getAttribute('points'),score:await page.locator('#score').textContent(),message:await page.locator('#announcement').textContent()}));await capture(page,'FAILURE');throw e}
  }
  await page.locator('#map-postbox').click();
  await expect(page.locator('#mission')).toContainText('Delivered!',{timeout:35000});
@@ -69,3 +74,5 @@ test('complete the daily courier run through map navigation, persist best and re
  const best=await page.locator('#best').textContent();
  await page.reload();await expect(page.locator('#best')).toHaveText(best,{timeout:20000});
 });
+
+test('no JavaScript still exposes the complete game shelf',async({browser})=>{const context=await browser.newContext({javaScriptEnabled:false});const page=await context.newPage();await page.goto('http://127.0.0.1:4173/');await expect(page.getByRole('link',{name:/Flock Off/})).toBeVisible();await expect(page.getByRole('link',{name:/Few-Shot/})).toBeVisible();await expect(page.getByRole('link',{name:/Same Same/})).toBeVisible();await context.close()});
