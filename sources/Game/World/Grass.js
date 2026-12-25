@@ -176,6 +176,7 @@ export class Grass
             vertexPosition.addAssign(vec3(wind.x, 0, wind.y))
 
             // Hide (far above)
+            if(this.game.homeTerrain) vertexPosition.y.addAssign(terrainData.a.mul(255).sub(64).mul(3/128))
             vertexPosition.y.addAssign(hidden.mul(100))
 
             return vertexPosition

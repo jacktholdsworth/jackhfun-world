@@ -22,6 +22,7 @@ import { Weather } from './Weather.js'
 import { Noises } from './Noises.js'
 import { Wind } from './Wind.js'
 import { Terrain } from './Terrain.js'
+import { installHomeTerrain } from './World/HomeTerrain.js'
 import { Explosions } from './Explosions.js'
 import { YearCycles } from './Cycles/YearCycles.js'
 import { Server } from './Server.js'
@@ -70,6 +71,7 @@ export class Game
     async init()
     {
         // Setup
+        this.homeTerrain = new URLSearchParams(location.search).get('world') === 'home-terrain'
         this.domElement = document.querySelector('.game')
         this.canvasElement = this.domElement.querySelector('.js-canvas')
         document.documentElement.classList.add('is-started')
@@ -183,6 +185,7 @@ export class Game
         this.RAPIER = RAPIER
         this.resources = { ...newResources, ...this.resources }
 
+        if(this.homeTerrain) installHomeTerrain(this)
         this.terrain = new Terrain()
         this.physics = new Physics()
         this.wireframe = new PhysicsWireframe()

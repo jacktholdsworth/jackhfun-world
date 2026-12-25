@@ -15,6 +15,7 @@ export class Respawns
     {
         this.items = new Map()
 
+        if(this.game.homeTerrain){this.defaultName='landing';this.items.set('landing',{name:'landing',position:new THREE.Vector3(0,4,9),rotation:Math.PI});return}
         for(const child of this.game.resources.respawnsReferencesModel.scene.children)
         {
             child.rotation.reorder('YXZ')

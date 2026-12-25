@@ -81,7 +81,7 @@ export class Floor
             const uvDim = min(min(uv().x, uv().y).mul(20), 1)
 
             const newPosition = positionLocal
-            newPosition.y.addAssign(terrainData.b.mul(-1.5).mul(uvDim))
+            newPosition.y.addAssign(this.game.homeTerrain ? terrainData.a.mul(255).sub(64).mul(3/128) : terrainData.b.mul(-1.5).mul(uvDim))
 
             return newPosition
         })()

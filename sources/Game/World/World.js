@@ -28,6 +28,7 @@ import { Lanterns } from './Lanterns.js'
 import { Fences } from './Fences.js'
 import { Benches } from './Benches.js'
 import { Scenery } from './Scenery.js'
+import { HomeTerrainWorld, treeReferences } from './HomeTerrain.js'
 
 export class World
 {
@@ -64,6 +65,14 @@ export class World
             this.lightnings = new Lightnings()
             this.fireballs = new Fireballs()
             this.snow = new Snow()
+            if(this.game.homeTerrain)
+            {
+                this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, treeReferences(0), '#91aa69', '#d0b76b')
+                this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, treeReferences(1), '#779755', '#a6b46d')
+                this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, treeReferences(2), '#d8878a', '#ebb4a4')
+                this.areas = { landing: new HomeTerrainWorld(this.game) }
+                return
+            }
             this.visualTornado = new VisualTornado()
             this.bushes = new Bushes()
             this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, this.game.resources.birchTreesReferencesModel.scene.children, '#ff4f2b', '#ff903f')
@@ -81,7 +90,7 @@ export class World
         }
         else if(step === 2)
         {
-            this.whispers = new Whispers()
+            if(!this.game.homeTerrain) this.whispers = new Whispers()
         }
     }
 

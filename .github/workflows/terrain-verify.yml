@@ -1,0 +1,47 @@
+name: Original terrain verification
+on:
+  push:
+    branches: [world/terrain]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests/home-terrain.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/terrain-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const p=await browser.newPage({viewport:{width:1000,height:650}});
+          p.on('pageerror',e=>console.log('TERRAIN_ERROR',String(e),e.stack?.slice(0,1500)));
+          try{
+            await p.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip');
+            await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});
+            const status=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,terrain:document.documentElement.dataset.jackTerrain,pos:window.game?.player?.position?.toArray()}));
+            console.log('TERRAIN_STATE',JSON.stringify(status));
+            const b=await p.screenshot({path:'screenshots/terrain-spawn.jpg',type:'jpeg',quality:80});const s=b.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('TERRAIN_IMAGE',String(i/6000).padStart(3,'0'),s.slice(i,i+6000));
+            if(status.state!=='ready'||status.terrain!=='original-home')throw Error('New terrain failed startup');
+            await p.keyboard.down('ArrowUp');await p.waitForTimeout(2500);await p.keyboard.up('ArrowUp');
+            console.log('TERRAIN_DRIVE',JSON.stringify(await p.evaluate(()=>window.game.player.position.toArray())));
+            await p.screenshot({path:'screenshots/terrain-drive.jpg',type:'jpeg',quality:80});
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: terrain-preview
+          path: screenshots/
+          retention-days: 7

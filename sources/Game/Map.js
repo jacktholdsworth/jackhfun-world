@@ -1,5 +1,6 @@
 import { clamp } from 'three/src/math/MathUtils.js'
 import { Game } from './Game.js'
+import { homeMapUrl } from './World/HomeTerrain.js'
 
 export class Map
 {
@@ -55,6 +56,7 @@ export class Map
             { name: 'Time Machine', respawnName: 'timeMachine', offset: { x: 0, y: 0 } },
         ]
 
+        if(this.game.homeTerrain) this.locations.items=[{name:'Home',respawnName:'landing',offset:{x:0,y:0}}]
         for(const item of this.locations.items)
         {
             const respawn = this.game.respawns.getByName(item.respawnName)
@@ -106,9 +108,10 @@ export class Map
             this.texture.element.classList.add('is-visible')
         })
         
+        const homeUrl=this.game.homeTerrain?homeMapUrl():null
         this.texture.update = () =>
         {
-            const url = this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp'
+            const url = homeUrl || (this.game.dayCycles.intervalEvents.get('night').inInterval ? 'ui/map/map-night.webp' : 'ui/map/map-day.webp')
 
             if(url !== this.texture.previousUrl)
             {
