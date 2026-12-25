@@ -1,0 +1,44 @@
+name: Home art blockout
+on:
+  push:
+    branches: [world/home]
+    paths: ['art/home/**','docs/world/home/layout.json','.github/workflows/home-art.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: home-art
+  cancel-in-progress: true
+jobs:
+  blender:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/build_home.py
+      - run: |
+          python - <<'PY'
+          import pathlib, struct, json, base64
+          p=pathlib.Path('art/home/output')
+          for f in p.glob('*.glb'):
+              b=f.read_bytes(); n,k=struct.unpack_from('<II',b,12); j=json.loads(b[20:20+n])
+              count=sum(j['accessors'][prim['indices']]['count']//3 for mesh in j['meshes'] for prim in mesh['primitives'] if 'indices' in prim)
+              print('HOME_MODEL',f.name,len(b),'triangles',count,'meshes',len(j['meshes']))
+              assert len(b)<5*1024*1024, 'GLB exceeds district byte budget'
+          for name in ['home_overview','home_arrival']:
+              f=p/(name+'.png')
+              assert f.stat().st_size>10000, 'render unexpectedly small'
+              from PIL import Image
+              im=Image.open(f).convert('RGB');im.thumbnail((1000,750));dest=p/(name+'.jpg');im.save(dest,quality=82)
+              s=base64.b64encode(dest.read_bytes()).decode()
+              for i in range(0,len(s),6000):print('HOME_IMAGE_'+name,str(i//6000).zfill(4),s[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-blockout
+          path: art/home/output/
+          retention-days: 14

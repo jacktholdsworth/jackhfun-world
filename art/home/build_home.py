@@ -1,0 +1,215 @@
+"""Original Home district blockout. Blender 4/5; deterministic, editable.
+Run blender -b -t 2 --python-exit-code 1 --python art/home/build_home.py
+Local coordinates use (east, north, height); runtime x,z = x,-y.
+This scene is an offline blockout, not a replacement for the live engine terrain.
+"""
+import bpy, math, random, json, os
+from pathlib import Path
+from mathutils import Vector
+random.seed(27)
+ROOT=Path.cwd()
+layout=json.loads((ROOT/'docs/world/home/layout.json').read_text())
+out=ROOT/'art/home/output'; out.mkdir(parents=True,exist_ok=True)
+bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False)
+def material(name,hexcode,rough=.8,metal=0):
+    h=hexcode.lstrip('#'); srgb=[int(h[i:i+2],16)/255 for i in (0,2,4)]
+    lin=[v/12.92 if v<=.04045 else ((v+.055)/1.055)**2.4 for v in srgb]
+    m=bpy.data.materials.new(name); m.diffuse_color=(*lin,1); m.use_nodes=True
+    p=m.node_tree.nodes.get('Principled BSDF'); p.inputs['Base Color'].default_value=(*lin,1); p.inputs['Roughness'].default_value=rough; p.inputs['Metallic'].default_value=metal
+    return m
+M={name:material(name,c,r,m) for name,c,r,m in [
+('stone','#A38B68',.86,0),('stoneLight','#B5A084',.88,0),('stoneDark','#86755D',.9,0),('slate','#474F55',.82,0),('slateLight','#5D646A',.83,0),('slateDark','#363F44',.88,0),('forest','#355B47',.55,0),('gravel','#D8B989',.95,0),('soil','#766748',.95,0),('grass','#788E57',.95,0),('grassLight','#96A875',.95,0),('amber','#F4BE63',.4,0),('violet','#8973B1',.5,0),('ivory','#F1E1BD',.7,0),('wood','#70533C',.88,0),('woodLight','#B09064',.86,0),('metal','#3E4749',.6,.25),('brass','#B69353',.45,.3),('glass','#68918C',.42,0),('pink','#C7818D',.8,0),('leaf','#53744D',.94,0)]}
+groups={}
+def group(name):
+    if name not in groups:
+        g=bpy.data.collections.new(name);bpy.context.scene.collection.children.link(g);groups[name]=g
+    return groups[name]
+def assign(o,g,mat):
+    for col in list(o.users_collection):col.objects.unlink(o)
+    group(g).objects.link(o);o.data.materials.append(M[mat]);return o
+def loc(x,z,h):return (x,-z,h)
+def cube(name,x,z,h,w,d,height,mat,g,bevel=0):
+    bpy.ops.mesh.primitive_cube_add(size=1,location=loc(x,z,h))
+    o=bpy.context.object;o.name=name;o.dimensions=(w,d,height)
+    bpy.ops.object.transform_apply(location=False,rotation=False,scale=True);assign(o,g,mat)
+    if bevel:
+        mod=o.modifiers.new('Dressed edge','BEVEL');mod.width=bevel;mod.segments=1
+        bpy.ops.object.modifier_apply(modifier=mod.name)
+    return o
+def mesh(name,verts,faces,mat,g):
+    data=bpy.data.meshes.new(name);data.from_pydata(verts,[],faces);data.update()
+    o=bpy.data.objects.new(name,data);group(g).objects.link(o);data.materials.append(M[mat]);return o
+def segment(name,a,b,width,mat,g,h=.025,depth=.05):
+    x1,z1=a;x2,z2=b;length=math.hypot(x2-x1,z2-z1)
+    if length<.001:return
+    o=cube(name,(x1+x2)/2,(z1+z2)/2,h,length,width,depth,mat,g)
+    o.rotation_euler.z=math.atan2(-(z2-z1),x2-x1);return o
+def disc(name,x,z,r,h,mat,g):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=24,radius=r,depth=.05,location=loc(x,z,h))
+    o=bpy.context.object;o.name=name;return assign(o,g,mat)
+def roof(name,x,z,w,d,eave,ridge,g):
+    # Two sloping planes and filled gables; ridge runs east-west.
+    a=w/2;b=d/2
+    vs=[loc(x-a,z-b,eave),loc(x+a,z-b,eave),loc(x+a,z+b,eave),loc(x-a,z+b,eave),loc(x-a,z,ridge),loc(x+a,z,ridge)]
+    mesh(name,vs,[(0,1,5,4),(3,4,5,2),(0,4,3),(1,2,5)],'slate',g)
+    # Staggered visible tile courses, slight variation without dense geometry.
+    for side in [-1,1]:
+        slope=math.hypot(b,ridge-eave);angle=math.atan2(ridge-eave,b)*side
+        for row in range(7):
+            t=(row+.5)/7;zz=z+side*b*(1-t);hh=eave+(ridge-eave)*t+.045
+            for k in range(12):
+                xx=x-a+(k+.5)*w/12+(0.10 if row%2 else 0)
+                o=cube('Slate tile',xx,zz,hh,w/12-.025,slope/7-.018,.065,random.choice(['slate','slateLight','slateDark','slate']),g)
+                o.rotation_euler.x=angle
+def window(x,z,y,g,width=1.05):
+    cube('Stone lintel',x,z,y+.64,width+.24,.20,.16,'stoneLight',g,.025)
+    cube('Sill',x,z+.04,y-.57,width+.25,.24,.14,'stoneLight',g,.022)
+    cube('Dark recess',x,z,y,width,.09,1.1,'wood',g,.035)
+    cube('Amber pane',x,z+.065,y,width-.16,.045,.94,'amber',g,.015)
+    cube('Mullion',x,z+.10,y,.065,.06,.98,'wood',g)
+    cube('Transom',x,z+.10,y,width-.10,.06,.065,'wood',g)
+def cottage():
+    g='H01 Cottage';x,z=-10,-6
+    cube('Cottage foundation',x,z,.14,9.25,6.25,.28,'stoneDark',g,.04)
+    cube('Main stone walls',x,z,2.0,9,6,3.8,'stone',g,.06)
+    roof('Slate roof',x,z,9.6,6.7,3.85,5.8,g)
+    # Irregular coursed stone accent on the primary facade, not full individual brick geometry.
+    for row in range(7):
+        for k in range(14):
+            xx=x-4.2+k*.62+(row%2)*.12;hh=.43+row*.44
+            if abs(xx-x)<.8 and hh<2.45:continue
+            if (abs(xx-(x-2.65))<.75 or abs(xx-(x+2.65))<.75) and 1.05<hh<2.35:continue
+            cube('Stone face',xx,z+3.035,hh,.58+random.uniform(-.04,.03),.10,.36,random.choice(['stone','stoneLight','stoneDark','stone']),g,.025)
+    for xx in [x-2.65,x+2.65]:window(xx,z+3.12,1.75,g)
+    cube('Door recess',x,z+3.09,1.16,1.35,.16,2.25,'wood',g,.04)
+    cube('Forest door',x,z+3.20,1.12,1.10,.10,2.03,'forest',g,.025)
+    cube('Door lintel',x,z+3.15,2.35,1.7,.3,.20,'stoneLight',g,.04)
+    cube('Porch step',x,z+3.37,.15,1.9,.6,.24,'stoneLight',g,.03)
+    cube('Chimney',x-2.9,z-.7,5.28,.85,.85,2.1,'stoneDark',g,.045)
+    cube('Chimney coping',x-2.9,z-.7,6.32,1.06,1.05,.15,'stoneLight',g,.025)
+def workshop():
+    g='H02 Workshop';x,z=-10,4
+    cube('Workshop floor',x,z,.10,6.2,4.2,.20,'stoneDark',g,.04)
+    cube('Back wall',x-2.9,z,1.45,.22,4,2.9,'stone',g,.02)
+    for zz in [z-1.9,z+1.9]:cube('Side wall',x,zz,1.45,6,.22,2.9,'stone',g,.02)
+    cube('Front beam',x+2.9,z,2.75,.30,4,.42,'wood',g,.025)
+    for zz in [z-1.65,z+1.65]:cube('Front post',x+2.86,zz,1.4,.28,.28,2.8,'wood',g,.025)
+    roof('Garage roof',x,z,6.5,4.55,2.96,3.6,g)
+    # Workbench faces open bay.
+    cube('Workbench',x-2.1,z,1.0,.9,2.7,.14,'woodLight',g,.035)
+    for zz in [z-1.1,z+1.1]:cube('Bench leg',x-2.1,zz,.53,.14,.15,.96,'wood',g,.02)
+    cube('CRT case',x-2.1,z-.65,1.43,.55,.65,.67,'ivory',g,.045)
+    cube('CRT display',x-1.80,z-.65,1.46,.045,.47,.43,'glass',g,.012)
+    cube('Keyboard',x-1.66,z-.65,1.1,.34,.62,.07,'ivory',g,.015)
+    cube('Prototype circuit board',x-2.0,z+.65,1.1,.48,.48,.06,'forest',g,.012)
+    for i in range(4):cube('Chip',x-2.13+i*.09,z+.65,1.16,.065,.25,.06,'metal',g,.005)
+    # Game cabinet near garage threshold.
+    cube('Arcade cabinet',x+1.4,z+1.15,.92,.84,1.0,1.78,'forest','H04 Cabinet',.07)
+    cube('Screen bezel',x+1.85,z+1.15,1.39,.12,.78,.65,'metal','H04 Cabinet',.035)
+    cube('Screen',x+1.94,z+1.15,1.39,.045,.65,.52,'violet','H04 Cabinet',.012)
+    cube('Control deck',x+1.8,z+1.15,1.03,.5,.92,.13,'ivory','H04 Cabinet',.025)
+    for zz in [z+.98,z+1.28]:disc('Arcade button',x+1.95,zz,.07,1.12,'amber','H04 Cabinet')
+def sign_text(name,body,x,z,y,size,g):
+    c=bpy.data.curves.new(name,type='FONT');c.body=body;c.align_x='CENTER';c.align_y='CENTER';c.size=size;c.extrude=.009;c.bevel_depth=.003;c.bevel_resolution=1
+    o=bpy.data.objects.new(name,c);group(g).objects.link(o);o.location=loc(x,z,y);o.rotation_euler=(math.pi/2,0,0);c.materials.append(M['ivory'])
+    return o
+def landmark():
+    g='H03 Landmark';x,z=5,3
+    cube('Stone plinth',x,z,.21,5.2,1,.42,'stoneDark',g,.06)
+    for k in range(6):cube('Stone course',x-2.1+k*.84,z,.52,.8,.83,.22,['stone','stoneLight','stoneDark'][k%3],g,.035)
+    cube('Coping',x,z,.70,5.1,.95,.14,'stoneLight',g,.045)
+    cube('Enamel panel',x,z,1.32,4.8,.34,1.1,'forest',g,.09)
+    for xx in [x-2.22,x+2.22]:cube('Brass trim',xx,z+.19,1.32,.06,.035,.87,'brass',g,.01)
+    sign_text('Wordmark','jackh.fun',x,z+.185,1.47,.65,g)
+    sign_text('Tagline','GAMES / AI / WRITING',x,z+.185,1.02,.22,g)
+def kiosk():
+    g='H05 Kiosk';x,z=8,-1
+    for xx in [x-.55,x+.55]:cube('Kiosk post',xx,z,.82,.14,.18,1.64,'wood',g,.025)
+    cube('Map frame',x,z,1.5,1.5,.20,.90,'woodLight',g,.04)
+    cube('Map board',x,z+.12,1.5,1.27,.045,.68,'forest',g,.025)
+    for i in range(4):cube('Map line',x,z+.15,1.26+i*.13,1.05,.025,.025,'ivory',g)
+    sign_text('Map title','MAP',x,z+.15,1.92,.22,g)
+def wall(a,b,g='H06 Walls'):
+    x1,z1=a;x2,z2=b;n=max(1,math.ceil(math.hypot(x2-x1,z2-z1)/.62))
+    for row in range(2):
+        for i in range(n):
+            t=(i+.5)/n
+            o=cube('Dry stone',x1+(x2-x1)*t,z1+(z2-z1)*t,.19+row*.24,.56,.39,.22,random.choice(['stone','stoneLight','stoneDark']),g,.045)
+            o.rotation_euler.z=math.atan2(-(z2-z1),x2-x1)
+def flower(x,z):
+    g='H10 Garden';h=random.uniform(.20,.43)
+    cube('Stem',x,z,h/2,.025,.025,h,'leaf',g)
+    bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=1,radius=.105,location=loc(x,z,h))
+    o=bpy.context.object;o.name='Flower';assign(o,g,random.choice(['pink','amber','ivory']))
+def route():
+    g='H07 Blockout ground';cube('Local terrain slab',0,0,-.17,40,36,.3,'grass',g,.10)
+    roads=layout['roads'];paths=[roads['loop'],*roads['spurs'],*[e['path'] for e in roads['reservedExits']]]
+    # Round unions at corners; surface is only a blockout reference, not runtime terrain.
+    for i,path in enumerate(paths):
+        w=roads['width'] if i==0 else 3.7
+        for a,b in zip(path,path[1:]):segment('Lane',a,b,w,'gravel',g)
+        for a in path:disc('Rounded lane',*a,w/2,.025,'gravel',g)
+    disc('Spawn apron',0,9,3,.028,'gravel',g)
+    disc('Viewpoint pull-off',9,-14,1.65,.028,'gravel',g)
+    segment('Viewpoint link',(6,-12),(9,-14),3.0,'gravel',g)
+    wall((-16,-10),(-16,1));wall((-16,-10),(-5,-10));wall((-16,1),(-13,1))
+    for x,z in [(-14,-2),(-12,-2),(-15,-8),(-6,-10),(-12,7),(-8,7),(5,4.15),(7,4.15)]:
+        for i in range(8):flower(x+random.uniform(-.48,.48),z+random.uniform(-.36,.36))
+    # Small optional crate toy; placeholder static in offline scene.
+    for x,z,h in [(10,1,.32),(10.75,1,.32),(10.36,1,.97)]:
+        cube('Crate',x,z,h,.62,.62,.62,'woodLight','H11 Toys',.045)
+    # Tree silhouettes for camera composition. Original engine trees will replace these.
+    for x,z,s in [(-18,-15,1.2),(-17,11,1),(-14,15,1.2),(17,12,1.1),(17,-13,1.2),(-7,-15,.9),(1,-15,.8),(18,1,1)]:
+        cube('Trunk',x,z,1.2*s,.34*s,.34*s,2.4*s,'wood','H14 Vegetation placeholders',.03)
+        for dx,dy,h,r in [(0,0,2.8,1.5),(.6,.2,2.4,1.0),(-.6,-.3,2.45,1.1)]:
+            bpy.ops.mesh.primitive_ico_sphere_add(subdivisions=2,radius=r*s,location=loc(x+dx*s,z+dy*s,h*s));o=bpy.context.object;o.name='Canopy placeholder';assign(o,'H14 Vegetation placeholders','leaf')
+def car():
+    g='Reference vehicle (not exported)';x,z=0,9
+    cube('Car blockout',x,z,.61,1.38,2.5,.64,'forest',g,.10)
+    cube('Cab',x,z+.35,1.13,1.2,1.35,.58,'ivory',g,.08)
+    cube('Windscreen',x,z-.33,1.15,1.06,.055,.40,'glass',g,.025)
+    for xx in [-.72,.72]:
+        for zz in [8.15,9.85]:
+            bpy.ops.mesh.primitive_cylinder_add(vertices=12,radius=.34,depth=.24,location=loc(xx,zz,.34),rotation=(0,math.pi/2,0))
+            o=bpy.context.object;o.name='Tyre';assign(o,g,'metal')
+route();cottage();workshop();landmark();kiosk();car()
+# Camera/render: preview only, not a proxy for runtime screenshot acceptance.
+scene=bpy.context.scene
+scene.render.engine='BLENDER_EEVEE_NEXT';scene.render.resolution_x=1100;scene.render.resolution_y=800;scene.render.resolution_percentage=100
+scene.world.color=(.19,.23,.28)
+bpy.ops.object.light_add(type='SUN',location=(0,0,20));sun=bpy.context.object;sun.rotation_euler=(math.radians(28),math.radians(-32),math.radians(-38));sun.data.energy=3.0;sun.data.angle=.12
+bpy.ops.object.light_add(type='AREA',location=(-12,2,15));fill=bpy.context.object;fill.data.energy=1500;fill.data.shape='DISK';fill.data.size=14
+bpy.ops.object.camera_add(location=(32,-43,32));camera=bpy.context.object;camera.data.type='ORTHO';camera.data.ortho_scale=52;camera.rotation_euler=(Vector((0,0,1.1))-camera.location).to_track_quat('-Z','Y').to_euler();scene.camera=camera
+scene.view_settings.view_transform='AgX'
+bpy.ops.wm.save_as_mainfile(filepath=str(out/'home_blockout.blend'))
+scene.render.filepath=str(out/'home_overview.png');bpy.ops.render.render(write_still=True)
+camera.location=(16,-24,15);camera.data.ortho_scale=26;camera.rotation_euler=(Vector((-5,0,1.1))-camera.location).to_track_quat('-Z','Y').to_euler()
+scene.render.filepath=str(out/'home_arrival.png');bpy.ops.render.render(write_still=True)
+# Keep architecture assets separately exportable; merge repeated meshes by material
+# within each group to reduce draw calls. Source .blend remains editable.
+def export(name,group_names):
+    bpy.ops.object.select_all(action='DESELECT')
+    duplicates=[]
+    for gn in group_names:
+        for ob in list(groups[gn].objects):
+            if ob.type not in ('MESH','FONT'):continue
+            o=ob.copy();o.data=ob.data.copy();bpy.context.collection.objects.link(o);o.select_set(True);bpy.context.view_layer.objects.active=o
+            if o.type=='FONT':bpy.ops.object.convert(target='MESH');o=bpy.context.object
+            o.select_set(False);duplicates.append(o)
+    # Merge all meshes sharing each material; GLB primitives preserve colour.
+    bymat={}
+    for ob in duplicates:bymat.setdefault(ob.data.materials[0].name,[]).append(ob)
+    combined=[]
+    for key,obs in bymat.items():
+        bpy.ops.object.select_all(action='DESELECT')
+        for o in obs:o.select_set(True)
+        bpy.context.view_layer.objects.active=obs[0]
+        if len(obs)>1:bpy.ops.object.join()
+        combined.append(bpy.context.object)
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in combined:o.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=str(out/(name+'.glb')),export_format='GLB',use_selection=True,export_yup=True,export_apply=True)
+    bpy.ops.object.delete(use_global=False)
+export('home_blockout',[k for k in groups if not k.startswith('Reference vehicle')])
+export('home_architecture',['H01 Cottage','H02 Workshop','H03 Landmark','H04 Cabinet','H05 Kiosk','H06 Walls','H10 Garden','H11 Toys'])
+print('HOME_EXPORT_COMPLETE')

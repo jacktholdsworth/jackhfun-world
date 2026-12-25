@@ -1,0 +1,9 @@
+# Home terrain survey — 25 December 2026
+Read directly from the upstream uncompressed GLB geometry, not screenshot estimates.
+
+- terrain: 192 × 192 units, 129 × 129 vertices on a 1.5-unit grid, physical heights -1.5 to 0.
+- Current landing area origin: (49.252, 3.273, 38.521); bounding zone centre (45.611, 36.441) radius 17.227. Frustum radius 13.233. Existing spawn (39.529, 37.825). Proposed 40 × 36 Home footprint does not fit the old zone without crossing its boundaries.
+- Candidate (-15,-39): all 182 sampled grid positions in the proposed footprint are higher than -0.12; this is a preliminary land-height screen, not a navigability guarantee.
+- Candidate bounds x=-35..5, z=-57..-21. Five tree refs, five shrub refs, four flower refs and three brick refs inside. More importantly, direct traversal of transformed mesh POSITION buffers finds overlaps with circuit jump, checkpoint 003, three dynamic objects, rails/collider, scenery Cube.072 and refRoad. This site is rejected as an automatic placement; clearing it would damage the existing race circuit or scenery.
+- Terrain floor rendering uses terrain texture channel B displacement, and channel G controls grass. Physical floor is built from terrainModel positions; adding a decorative road mesh without matching grass/ground mask and physics is not acceptable.
+- Keep the original working engine preview and all existing areas intact. Author the local Home blockout in a standalone Blender scene; no spawn, terrain, existing map or runtime edits yet. The blockout is an art/design deliverable; route grade, connectivity, camera, physics and exact placement still require runtime survey and tests. Next integration candidate is a surveyed clear site or a new terrain patch/world layout in an isolated branch; explicit adapter needed for landing references, map and respawns. Do not silently remove existing content.
