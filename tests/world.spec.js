@@ -1,4 +1,8 @@
 import { test, expect } from '@playwright/test';
+async function capture(page,name){
+ const b64=(await page.screenshot({type:'jpeg',quality:76})).toString('base64');
+ for(let i=0;i<b64.length;i+=6000)console.log('WORLD_IMAGE_'+name+' '+String(i/6000).padStart(3,'0')+' '+b64.slice(i,i+6000));
+}
 const webglArgs=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'];
 test.use({launchOptions:{args:webglArgs}});
 test('desktop world starts, offers destinations and controls, direct shelf works',async({page})=>{
@@ -8,6 +12,7 @@ test('desktop world starts, offers destinations and controls, direct shelf works
  await expect(page.locator('#stage')).toBeVisible();
  await expect(page.locator('#world')).toBeVisible();
  await expect(page.locator('.pin')).toHaveCount(5);
+ await page.waitForTimeout(600);await capture(page,'DESKTOP');
  const before=await page.locator('#map-player').getAttribute('cy');
  await page.keyboard.down('w');await page.waitForTimeout(1000);await page.keyboard.up('w');
  await expect.poll(()=>page.locator('#map-player').getAttribute('cy')).not.toBe(before);
@@ -32,6 +37,7 @@ test('phone touch controls, shelf and fallback are usable',async({browser})=>{
  await expect(page.locator('#loading')).toBeHidden({timeout:20000});
  await expect(page.locator('#stage')).toBeVisible();
  await expect(page.getByRole('button',{name:'Forward',exact:true})).toBeVisible();
+ await page.waitForTimeout(500);await capture(page,'PHONE');
  await expect(page.getByRole('button',{name:'Games & writing'})).toBeVisible();
  await page.getByRole('button',{name:'Games & writing'}).tap();
  await expect(page.locator('#shelf')).toBeVisible();
@@ -44,4 +50,22 @@ test('without WebGL, every game remains accessible',async({page})=>{
  await expect(page.locator('#shelf')).toBeVisible();
  await expect(page.getByRole('link',{name:/Few-Shot/})).toBeVisible();
  await expect(page.getByRole('button',{name:'Explore',exact:true})).toBeDisabled();
+});
+
+test('complete the daily courier run through map navigation, persist best and reload',async({page})=>{
+ test.setTimeout(180000);
+ await page.goto('http://127.0.0.1:4173/');
+ await expect(page.locator('#stage')).toBeVisible();
+ await expect(page.locator('#loading')).toBeHidden({timeout:20000});
+ await page.locator('#challenge-action').click();
+ for(let left=5;left>0;left--){
+  await expect(page.locator('#map-mail circle')).toHaveCount(left);
+  await page.locator('#map-mail circle').first().click();
+  await expect(page.locator('#map-mail circle')).toHaveCount(left-1,{timeout:35000});
+ }
+ await page.locator('#map-postbox').click();
+ await expect(page.locator('#mission')).toContainText('Delivered!',{timeout:35000});
+ await expect(page.locator('#best')).toContainText('Your best:');
+ const best=await page.locator('#best').textContent();
+ await page.reload();await expect(page.locator('#best')).toHaveText(best,{timeout:20000});
 });
