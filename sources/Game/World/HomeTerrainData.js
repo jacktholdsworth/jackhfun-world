@@ -31,7 +31,7 @@ export function rawHeight(x,z){
  const shore=-1.5*smooth(radius-6,radius+7,rr);
  const relief=3.4*ellipse(x,z,-33,-31,20,19)+2.6*ellipse(x,z,40,-35,22,16)
  +2.2*ellipse(x,z,-43,31,19,21)+1.7*ellipse(x,z,38,36,21,18);
- const terrace=smooth(20,34,Math.max(Math.abs(x),Math.abs(z)*20/18));
+ const terrace=smooth(22,35,Math.max(Math.abs(x),Math.abs(z)*20/18));
  // Flatten Home and route corridors; gradual transitions around tracks.
  const routeBlend=smooth(0.6,14,roadDistance(x,z));
  const dry=1-smooth(radius-11,radius+3,rr);
