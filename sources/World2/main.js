@@ -11,7 +11,7 @@ const coarse=matchMedia('(pointer: coarse)').matches;
 const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const lerp=(a,b,t)=>a+(b-a)*t;
 const P={grass:0xa8bc82,grass2:0xb8c896,stone:0xc9b99a,roof:0x69716b,road:0xe4d2a4,water:0x79aeb1,wood:0x927c58,ink:0x485448};
-let renderer,scene,camera,car,carWheels=[],mapPins=[],mailMeshes=[],sheep=[],train,active=true,overview=true,ready=false,selected=null,nearby=null,path=[],speed=0,heading=0,position=new THREE.Vector3(spawn.x,0,spawn.z),viewTarget=new THREE.Vector3(),camOffset=new THREE.Vector3(24,43,43);
+let renderer,scene,camera,routeLine,car,carWheels=[],mapPins=[],mailMeshes=[],sheep=[],train,active=true,overview=true,ready=false,selected=null,nearby=null,path=[],speed=0,heading=0,position=new THREE.Vector3(spawn.x,0,spawn.z),viewTarget=new THREE.Vector3(),camOffset=new THREE.Vector3(24,43,43);
 const obstacles=worldObstacles(),materials=new Map(),keys=new Set(),temp=new THREE.Vector3(),ray=new THREE.Raycaster(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),pointer=new THREE.Vector2();
 const challenge={state:'idle',day:null,spots:[],collected:new Set(),start:0,finish:0};
 let seed=1691;function rnd(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
@@ -119,6 +119,20 @@ function batchScenery(){
   batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();batch.computeBoundingBox();scene.add(batch);
  }
 }
+function buildRouteLine(){
+ const geometry=new THREE.BufferGeometry();
+ geometry.setAttribute('position',new THREE.BufferAttribute(new Float32Array(3*128),3));
+ geometry.setDrawRange(0,0);
+ routeLine=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:0xc08545,transparent:true,opacity:.8,depthTest:true}));
+ routeLine.frustumCulled=false;scene.add(routeLine);
+}
+function drawRoute(){
+ const points=path.length?[{x:position.x,z:position.z},...path].slice(0,128):[];
+ const a=routeLine.geometry.attributes.position;
+ points.forEach((p,i)=>a.setXYZ(i,p.x,.11,p.z));a.needsUpdate=true;
+ routeLine.geometry.setDrawRange(0,points.length);
+ $('map-route').setAttribute('points',points.map(p=>p.x.toFixed(2)+','+p.z.toFixed(2)).join(' '));
+}
 function buildCar(){
  car=group(spawn.x,spawn.z);box(0x536d65,0,.49,0,1.12,.45,1.85,car);
  box(0xeee1bc,0,.8,-.25,1.03,.39,.83,car);box(0x8aa8a6,0,1.04,-.25,.92,.44,.72,car);
@@ -204,7 +218,7 @@ function step(now){
  }
  car.position.copy(position);car.rotation.y=heading;for(const w of carWheels)w.rotation.x+=speed*dt/.3;
  if(!reduce){train.position.x=((simTime*2.1+10)%64)-32;for(const s of sheep){s.g.position.x=s.x+Math.sin(simTime*.27+s.phase)*.42;s.g.position.z=s.z+Math.cos(simTime*.18+s.phase)*.28;s.g.rotation.y=Math.sin(simTime*.22+s.phase)*.7}}
- updateRun(now,moving);updateCamera(dt);updateLabels();renderer.render(scene,camera)
+ updateRun(now,moving);updateCamera(dt);camera.updateMatrixWorld();updateLabels();drawRoute();renderer.render(scene,camera)
 }
 const keymap={ArrowUp:'up',w:'up',W:'up',ArrowDown:'down',s:'down',S:'down',ArrowLeft:'left',a:'left',A:'left',ArrowRight:'right',d:'right',D:'right'};
 function installControls(){
@@ -212,6 +226,7 @@ function installControls(){
  addEventListener('keyup',e=>{const k=keymap[e.key];if(k)keys.delete(k)});addEventListener('blur',()=>keys.clear());document.addEventListener('visibilitychange',()=>{keys.clear();last=performance.now();if(document.hidden&&challenge.state==='running'){cancelRun();announce('Run cancelled while the page was hidden.')}});
  for(const b of document.querySelectorAll('[data-dir]')){const dir=b.dataset.dir;b.addEventListener('pointerdown',e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(dir)});for(const event of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(event,()=>keys.delete(dir));b.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keys.add(dir)}});b.addEventListener('keyup',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();keys.delete(dir)}})}
  let down=null;canvas.addEventListener('pointerdown',e=>{down={x:e.clientX,y:e.clientY}});canvas.addEventListener('pointerup',e=>{if(!down||Math.hypot(down.x-e.clientX,down.y-e.clientY)>12)return;const r=canvas.getBoundingClientRect();pointer.set((e.clientX-r.left)/r.width*2-1,-((e.clientY-r.top)/r.height)*2+1);ray.setFromCamera(pointer,camera);if(ray.ray.intersectPlane(ground,temp)){path=routeTo(temp.x,temp.z);overview=false}down=null});
+ const map=$('map');map.addEventListener('pointerup',e=>{if(!ready||!active)return;const p=map.createSVGPoint();p.x=e.clientX;p.y=e.clientY;const matrix=map.getScreenCTM();if(!matrix)return;const q=p.matrixTransform(matrix.inverse());path=routeTo(q.x,q.y);overview=false});
  $('zoom').onclick=()=>{overview=!overview;announce(overview?'Overview':'Follow view')};$('home').onclick=()=>{if(challenge.state==='running'||challenge.state==='armed')cancelRun();resetCar();overview=true;announce('Returned to village')};
  $('near').onclick=()=>{if(nearby)setPlace(nearby)};$('challenge-action').onclick=()=>{if(challenge.state==='running'||challenge.state==='armed')cancelRun();else startRun()};
  $('start-explore').onclick=()=>{$('place').hidden=true;overview=false;announce('Use the driving controls or tap the ground.')};
@@ -224,7 +239,7 @@ function init(){
  camera=new THREE.OrthographicCamera(-40,40,40,-40,.1,220);
  scene.add(new THREE.HemisphereLight(0xfff6df,0x70805e,2.15));
  const sun=new THREE.DirectionalLight(0xffead0,3.0);sun.position.set(-29,48,21);sun.castShadow=!coarse;sun.shadow.mapSize.set(1024,1024);Object.assign(sun.shadow.camera,{left:-44,right:44,top:39,bottom:-39,near:1,far:100});sun.shadow.normalBias=.035;scene.add(sun);
- buildTerrain();buildVillage();batchScenery();buildCar();setLabels();installControls();ready=true;resize();showBest();$('loading').hidden=true;events.on('tick',step);renderer.setAnimationLoop(now=>events.trigger('tick',[now]));
+ buildTerrain();buildVillage();batchScenery();buildCar();buildRouteLine();setLabels();installControls();ready=true;resize();showBest();$('loading').hidden=true;events.on('tick',step);renderer.setAnimationLoop(now=>events.trigger('tick',[now]));
  canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();ready=false;selectMode(false);announce('Graphics unavailable. All games remain available in the list.');$('world-mode').disabled=true});
 }
 createShelf();
