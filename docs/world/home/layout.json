@@ -54,8 +54,9 @@
     "z": -1
   },
   "viewpoint": {
-    "x": 6,
-    "z": -14
+    "x": 9,
+    "z": -14,
+    "type": "roadside pull-off"
   },
   "roads": {
     "width": 4.5,
