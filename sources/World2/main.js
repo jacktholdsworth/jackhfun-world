@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Events } from '../Game/Events.js';
-import { isFree as navFree, routeTo as planRoute } from './navigation.js';
+import { isFree as navFree, lineFree as navLineFree, routeTo as planRoute } from './navigation.js';
 import { HOME, destinations, spawn, dailyMail, ukDate, formatTime, villageFences, villageTrees, villageCottages, worldObstacles } from './catalog.js';
 
 const $=id=>document.getElementById(id);
@@ -218,8 +218,7 @@ function updateLabels(){
  $('map-player').setAttribute('cx',position.x.toFixed(2));$('map-player').setAttribute('cy',position.z.toFixed(2));
 }
 let last=performance.now(),simTime=0;
-function step(now){
- const dt=clamp((now-last)/1000,0,.05);last=now;if(!active||!ready)return;simTime+=dt;
+function move(dt){
  let dx=0,dz=0;const side=(keys.has('right')?1:0)-(keys.has('left')?1:0),forward=(keys.has('up')?1:0)-(keys.has('down')?1:0);
  if(side||forward){path=[];overview=false;dx=side*.873-forward*.487;dz=-side*.487-forward*.873}
  else if(path.length){const p=path[0];dx=p.x-position.x;dz=p.z-position.z;if(Math.hypot(dx,dz)<.045){position.set(p.x,0,p.z);path.shift();dx=0;dz=0}}
@@ -227,8 +226,16 @@ function step(now){
  const surface=roadAt(position.x,position.z)?9.4:6.4;
  speed=lerp(speed,moving?surface:0,1-Math.exp(-dt*(moving?9:13)));
  if(moving){const length=Math.hypot(dx,dz);dx/=length;dz/=length;const a=Math.atan2(dx,dz),delta=Math.atan2(Math.sin(a-heading),Math.cos(a-heading));heading+=delta*Math.min(1,dt*13);
-  const distance=path.length?Math.min(speed*dt,length):speed*dt;const sx=dx*distance,sz=dz*distance;if(isFree(position.x+sx,position.z+sz)){position.x+=sx;position.z+=sz}else if(path.length){const goal=path.at(-1);path=routeTo(goal.x,goal.z);if(path.length&&Math.hypot(path[0].x-position.x,path[0].z-position.z)<.045)path.shift()}else{if(isFree(position.x+sx,position.z))position.x+=sx;if(isFree(position.x,position.z+sz))position.z+=sz}
+  const distance=path.length?Math.min(speed*dt,length):speed*dt;const sx=dx*distance,sz=dz*distance;if(navLineFree(position,{x:position.x+sx,z:position.z+sz},obstacles)){position.x+=sx;position.z+=sz}else if(path.length){const goal=path.at(-1);path=routeTo(goal.x,goal.z);if(path.length&&Math.hypot(path[0].x-position.x,path[0].z-position.z)<.045)path.shift()}else{if(navLineFree(position,{x:position.x+sx,z:position.z},obstacles))position.x+=sx;if(navLineFree(position,{x:position.x,z:position.z+sz},obstacles))position.z+=sz}
  }
+ return moving;
+}
+function step(now){
+ const dt=clamp((now-last)/1000,0,.25);last=now;if(!active||!ready)return;simTime+=dt;
+ // Separate simulation from rendering; swept collision and bounded substeps avoid
+ // tunnelling, and a slow GPU no longer slows driving to a crawl.
+ const count=Math.max(1,Math.ceil(dt/.025));let moving=false;
+ for(let i=0;i<count;i++)moving=move(dt/count)||moving;
  car.position.copy(position);car.rotation.y=heading;for(const w of carWheels)w.rotation.x+=speed*dt/.3;
  if(!reduce){train.position.x=((simTime*2.1+10)%64)-32;for(const s of sheep){s.g.position.x=s.x+Math.sin(simTime*.27+s.phase)*.42;s.g.position.z=s.z+Math.cos(simTime*.18+s.phase)*.28;s.g.rotation.y=Math.sin(simTime*.22+s.phase)*.7}}
  updateRun(now,moving);updateCamera(dt);camera.updateMatrixWorld();updateLabels();drawRoute();renderer.render(scene,camera)
