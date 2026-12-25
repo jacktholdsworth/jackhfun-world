@@ -6,6 +6,14 @@ export const destinations = [
  {id:'writing',name:'Writing',place:'The mill library',description:'Ideas about AI, games and the people making them.',type:'Read',url:HOME+'/blog',x:21,z:14,colour:0xa96c55},
  {id:'lab',name:'Coming soon',place:'The workshop',description:'Double Take and Floaty are in development, not playable yet.',type:'In development',url:HOME+'/#play-now',x:0,z:-25,colour:0xa78a52}
 ];
+export const villageFences=[[-31,11,-26,11],[-31,11,-31,25],[-31,25,-13,25],[-13,19,-13,25],[-26,19,-13,19]];
+export const villageTrees=[[-10,-15],[-9,-19],[10,-15],[12,17],[-9,15],[-4,16],[7,16],[10,-23],[-11,-24]];
+export function worldObstacles(){
+ const boxes=[[-22,-15,5,4.2],[20,-15,5.7,4.1],[-22,14,5.8,4.4],[21,14,6,5],[0,-24,7,4.3]].map(([x,z,w,d])=>({x,z,hx:w/2+.65,hz:d/2+.65}));
+ for(const [x1,z1,x2,z2] of villageFences)boxes.push({x:(x1+x2)/2,z:(z1+z2)/2,hx:Math.abs(x2-x1)/2+.55,hz:Math.abs(z2-z1)/2+.55});
+ for(const [x,z] of villageTrees)boxes.push({x,z,hx:.6,hz:.6});
+ return boxes;
+}
 export const spawn={x:0,z:8};
 export const mailSpots=[[-12,7],[-18,-8],[11,-8],[18,6],[-5,-20],[10,19],[-20,22],[22,22],[0,-9],[-8,19]];
 export function ukDate(now=new Date()){
