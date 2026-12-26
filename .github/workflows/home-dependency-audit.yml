@@ -1,0 +1,33 @@
+name: Read-only Home dependency audit
+on:
+  push:
+    branches: [qa/home-dependency-audit]
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --package-lock-only --ignore-scripts --force
+          npm audit --json > audit.json || true
+          node --input-type=module <<'JS'
+          import fs from 'node:fs';
+          const a=JSON.parse(fs.readFileSync('audit.json','utf8'));
+          if(!a.metadata)throw Error(JSON.stringify(a));
+          console.log('HOME_AUDIT_COUNTS',JSON.stringify(a.metadata.vulnerabilities));
+          for(const [name,v] of Object.entries(a.vulnerabilities)){
+            if(!['high','critical'].includes(v.severity))continue;
+            console.log('HOME_AUDIT_ITEM',JSON.stringify({name,severity:v.severity,direct:v.isDirect,range:v.range,via:v.via.map(x=>typeof x==='string'?x:{title:x.title,url:x.url}),fix:v.fixAvailable}));
+          }
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-dependency-audit
+          path: audit.json
+          retention-days: 14
