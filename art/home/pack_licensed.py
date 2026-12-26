@@ -2,7 +2,7 @@
 This engine uses base colour only. Source PBR maps remain in the review artifacts.
 No mesh decimation or UV edits. Repack buffer views after dropping unused textures.
 """
-import hashlib,io,json,struct,sys
+import hashlib,io,json,struct,sys,subprocess,tempfile
 from pathlib import Path
 from PIL import Image
 from collections import OrderedDict
@@ -19,7 +19,19 @@ for slug,p,name,expected,cap,quality in entries:
     b=p.read_bytes();assert hashlib.sha256(b).hexdigest()==expected,slug
     assert b[:4]==b'glTF'
     n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);binary=b[28+n:]
-    assert len(j['buffers'])==1 and not j.get('extensionsRequired'),slug
+    source_bytes=len(b)
+    # Some Poly Haven distributions require a compressed geometry extension.
+    # Blender already successfully imported these exact reviewed source files.
+    # Normalize through its glTF exporter before doing byte-level repacking.
+    if j.get('extensionsRequired'):
+        print('NORMALIZE_GLTF',slug,j['extensionsRequired'])
+        with tempfile.TemporaryDirectory() as tmp:
+            normalized=Path(tmp)/'normalized.glb'
+            code="import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); bpy.ops.import_scene.gltf(filepath="+repr(str(p.resolve()))+"); bpy.ops.export_scene.gltf(filepath="+repr(str(normalized))+",export_format='GLB',export_yup=True)"
+            subprocess.run(['blender','-b','-t','2','--python-exit-code','1','--python-expr',code],check=True)
+            b=normalized.read_bytes()
+        n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);binary=b[28+n:]
+    assert len(j['buffers'])==1 and not j.get('extensionsRequired'),(slug,j.get('extensionsRequired'))
     oldviews=j['bufferViews'];oldimages=j['images'];oldtex=j['textures']
     usedtex=[]
     for m in j['materials']:
@@ -62,6 +74,6 @@ for slug,p,name,expected,cap,quality in entries:
     result=struct.pack('<4sII',b'glTF',2,28+len(js)+len(data))+struct.pack('<II',len(js),0x4e4f534a)+js+struct.pack('<II',len(data),0x004e4942)+data
     (dst/name).write_bytes(result)
     triangles=sum(j['accessors'][pr['indices']]['count']//3 for m in j['meshes'] for pr in m['primitives'])
-    manifest.append(dict(name=name,source='https://mint.gg/free-3d-models/'+slug,license='CC0-1.0',original_sha256=expected,sha256=hashlib.sha256(result).hexdigest(),bytes=len(result),triangles=triangles,texture_cap=cap,source_bytes=len(b)))
+    manifest.append(dict(name=name,source='https://mint.gg/free-3d-models/'+slug,license='CC0-1.0',original_sha256=expected,sha256=hashlib.sha256(result).hexdigest(),bytes=len(result),triangles=triangles,texture_cap=cap,source_bytes=source_bytes))
 (dst/'licensed-runtime-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 print('LICENSED_RUNTIME',json.dumps(manifest))
