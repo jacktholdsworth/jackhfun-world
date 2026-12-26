@@ -1,0 +1,50 @@
+name: Home nature composition visual gate
+on:
+  push:
+    branches: [world/home-nature-composition]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests/home-release.test.mjs tests/home-nature.test.mjs tests/home-layout.test.mjs tests/home-nature-composition.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/pines-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            for(const [name,viewport] of [['desktop',{width:1200,height:760}],['mobile',{width:412,height:892}]]){
+              const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+              await p.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip');
+              await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:150000});
+              const s=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,nature:document.documentElement.dataset.jackNature,trees:window.game?.world?.homeNature?.trees,pines:window.game?.world?.homeNature?.pines,variants:window.game?.world?.homeNature?.variants,batches:window.game?.world?.homeNature?.batches,zones:window.game?.world?.homeNature?.zones,shrubs:window.game?.world?.homeNature?.shrubs,flowers:window.game?.world?.homeNature?.flowers,nav:!!document.getElementById('jack-compat')||!!document.getElementById('jack-terrain-switch')}));
+              console.log('NATURE_RUNTIME',name,JSON.stringify(s));if(s.state!=='ready'||s.nature!=='ready'||s.trees<65||s.trees>93||s.zones<16||s.pines<s.trees*.8||s.pines>s.trees*.92||s.variants!==20||s.flowers<25||s.shrubs<12||s.nav)throw Error('Nature startup failed');
+              await p.screenshot({path:'screenshots/'+name+'.jpg',timeout:90000,type:'jpeg',quality:85});
+              if(name==='desktop'){
+                const pos=await p.evaluate(()=>window.game.player.position.toArray());await p.keyboard.down('ArrowUp');try{await p.waitForFunction(a=>Math.hypot(window.game.player.position.x-a[0],window.game.player.position.z-a[2])>.4,pos,{timeout:60000})}finally{await p.keyboard.up('ArrowUp')}
+                await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-20,y:1,z:10},0));await p.waitForTimeout(2000);await p.screenshot({path:'screenshots/woodland.jpg',timeout:90000,type:'jpeg',quality:85});
+              }
+              if(name==='desktop'){await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},0));await p.waitForTimeout(1800);await p.screenshot({path:'screenshots/garden.jpg',timeout:90000,type:'jpeg',quality:85});await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:9,y:1,z:-14},0));await p.waitForTimeout(1800);await p.screenshot({path:'screenshots/viewpoint.jpg',timeout:90000,type:'jpeg',quality:85});}
+              if(errors.length)throw Error(errors.join('; '));await p.close();
+            }
+            console.log('NATURE_RUNTIME_PASS')
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-nature-composition-screenshots
+          path: screenshots/
