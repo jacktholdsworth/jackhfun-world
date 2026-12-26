@@ -1,0 +1,46 @@
+[
+  {
+    "name": "cottage-runtime.glb",
+    "source": "https://mint.gg/free-3d-models/english-stone-cottage",
+    "license": "CC0-1.0",
+    "original_sha256": "0bd028858bdff8169549368cff77b580ee1899940080b04c20ef87b903c463d4",
+    "sha256": "c26cc580709ac89a2971923d6389b2b79d22179cd75472b7a6cc7ceeefc51c7e",
+    "bytes": 1076200,
+    "triangles": 19248,
+    "texture_cap": 1024,
+    "source_bytes": 2867752
+  },
+  {
+    "name": "workbench-runtime.glb",
+    "source": "https://mint.gg/free-3d-models/wooden-workbench",
+    "license": "CC0-1.0",
+    "original_sha256": "5e51adf7ae41f9bfbae77de8db98e517064713b6699dbe497bfd827026b12719",
+    "sha256": "e79f76deaa9d1baddb9b4f6caae06b39dd5d2596e24e01267450f1a36112b19b",
+    "bytes": 819648,
+    "triangles": 19244,
+    "texture_cap": 512,
+    "source_bytes": 1834512
+  },
+  {
+    "name": "watering-can-runtime.glb",
+    "source": "https://mint.gg/free-3d-models/weathered-metal-watering-can",
+    "license": "CC0-1.0",
+    "original_sha256": "40a3336cf55bd701420baa70cf3bedc756af9ef70c7651f8292a8ffb5dae3a59",
+    "sha256": "ec65c16ac4af7258220734795ff092d397c0e012f7ab0553b908c1fd4d2ecd57",
+    "bytes": 337952,
+    "triangles": 11837,
+    "texture_cap": 256,
+    "source_bytes": 723632
+  },
+  {
+    "name": "mignon-runtime.glb",
+    "source": "https://mint.gg/free-3d-models/pomeranian-dog",
+    "license": "CC0-1.0",
+    "original_sha256": "a7125407d61ca014975adc421621f37309bb932633d0ee84887ee94cadfead7a",
+    "sha256": "dcf20899ce8e6a6f674eba78d27e8235e2d1ca7b14ba26af9ce5eac713d71acf",
+    "bytes": 876312,
+    "triangles": 19586,
+    "texture_cap": 1024,
+    "source_bytes": 2974336
+  }
+]
