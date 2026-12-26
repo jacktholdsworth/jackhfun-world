@@ -1,0 +1,12 @@
+{
+  "source": "home-architecture.glb",
+  "source_sha256": "378a62b45e7fb4121c15f17b3609a6b0cf548ab7ca2f7335e1756bf6b0ade1e2",
+  "file": "home-architecture-runtime.glb",
+  "sha256": "71482eca3a3396a98787a9a728b29ddb90656b5b18771547007147452075e17e",
+  "bytes": 208348,
+  "original_bytes": 2266408,
+  "triangles": 49662,
+  "original_triangles": 49678,
+  "removed_triangles": 16,
+  "runtime_model_bytes": 3805728
+}
