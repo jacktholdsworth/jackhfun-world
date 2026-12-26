@@ -15,9 +15,9 @@ jobs:
           set -euo pipefail
           git init --quiet /tmp/quaternius
           cd /tmp/quaternius
-          git remote add origin https://github.com/agentkaerf/FreeModels.git
+          git remote add origin https://github.com/jacktholdsworth/FreeModels.git
           git sparse-checkout init --cone
-          git sparse-checkout set 'Stylized Nature MegaKit[Standard]'
+          git sparse-checkout set --skip-checks 'Stylized Nature MegaKit[Standard]'
           git fetch --depth=1 --filter=blob:none origin db3df04d1e4714298a09510b26fb6de6645138a2
           git checkout --detach FETCH_HEAD
           test "$(git rev-parse HEAD)" = 'db3df04d1e4714298a09510b26fb6de6645138a2'
@@ -38,7 +38,7 @@ jobs:
           models=[x for x in entries if x['path'].lower().endswith(('.gltf','.glb'))]
           assert len(models)>=5, 'No usable model collection'
           print('QUATERNIUS_MODELS',json.dumps(models))
-          Path('nature-inventory.json').write_text(json.dumps({'author':'Quaternius','license':'CC0-1.0','edition':'Standard','official':'https://quaternius.itch.io/stylized-nature-megakit','mirror':'https://github.com/agentkaerf/FreeModels','commit':'db3df04d1e4714298a09510b26fb6de6645138a2','files':entries},indent=2))
+          Path('nature-inventory.json').write_text(json.dumps({'author':'Quaternius','license':'CC0-1.0','edition':'Standard','official':'https://quaternius.itch.io/stylized-nature-megakit','mirror':'https://github.com/agentkaerf/FreeModels','fork':'https://github.com/jacktholdsworth/FreeModels','commit':'db3df04d1e4714298a09510b26fb6de6645138a2','files':entries},indent=2))
           PY
       - uses: actions/upload-artifact@v4
         with:
