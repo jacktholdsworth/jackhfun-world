@@ -284,7 +284,7 @@ export class View
     setZoom()
     {
         this.zoom = {}
-        this.zoom.baseRatio = 0.6
+        this.zoom.baseRatio = this.game.homeTerrain ? .44 : .6
         this.zoom.ratio = this.zoom.baseRatio
         this.zoom.smoothedRatio = this.zoom.baseRatio
         this.zoom.speedAmplitude = - 0.4
@@ -639,9 +639,9 @@ export class View
             this.focusPoint.position.z = this.focusPoint.trackedPosition.z
             if(this.game.homeTerrain){
                 const d=Math.hypot(this.focusPoint.trackedPosition.x,this.focusPoint.trackedPosition.z-9)
-                const bias=Math.max(0,1-d/13)*Math.max(0,1-this.zoom.baseRatio*2)
-                this.focusPoint.position.x-=3.8*bias
-                this.focusPoint.position.z-=4.7*bias
+                const bias=Math.max(0,1-d/13)*Math.max(0,1-this.zoom.baseRatio*.85)
+                this.focusPoint.position.x-=5.1*bias
+                this.focusPoint.position.z-=5.8*bias
             }
         }
 

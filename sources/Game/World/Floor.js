@@ -62,7 +62,7 @@ export class Floor
             const slab = slabTerrain.mul(slabNoise)
             // return vec3(slab)
             
-            const finalColor = mix(baseColor, slabColor, slab)
+            const finalColor = this.game.homeTerrain ? baseColor : mix(baseColor, slabColor, slab)
             return finalColor
         })()
 

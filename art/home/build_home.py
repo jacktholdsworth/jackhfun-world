@@ -112,9 +112,10 @@ def workshop():
     cube('Side window recess',x-1.25,z+2.03,1.65,1.08,.12,.68,'wood',g,.03)
     cube('Side window glass',x-1.25,z+2.11,1.65,.92,.035,.52,'amber',g,.01)
     cube('Side window mullion',x-1.25,z+2.15,1.65,.06,.045,.54,'wood',g)
-    # Workbench faces open bay.
-    cube('Workbench',x-2.1,z,1.0,.9,2.7,.14,'woodLight',g,.035)
-    for zz in [z-1.1,z+1.1]:cube('Bench leg',x-2.1,zz,.53,.14,.15,.96,'wood',g,.02)
+    # Licensed workbench replaces the original table and legs in the runtime export.
+    if os.environ.get('HOME_LICENSED')!='1':
+        cube('Workbench',x-2.1,z,1.0,.9,2.7,.14,'woodLight',g,.035)
+        for zz in [z-1.1,z+1.1]:cube('Bench leg',x-2.1,zz,.53,.14,.15,.96,'wood',g,.02)
     cube('CRT case',x-2.1,z-.65,1.43,.55,.65,.67,'ivory',g,.045)
     cube('CRT display',x-1.80,z-.65,1.46,.045,.47,.43,'glass',g,.012)
     cube('Keyboard',x-1.66,z-.65,1.1,.34,.62,.07,'ivory',g,.015)
@@ -290,5 +291,5 @@ def export(name,group_names):
     bpy.ops.object.delete(use_global=False)
 if os.environ.get('HOME_RUNTIME_ONLY')!='1':
     export('home_blockout',[k for k in groups if not k.startswith('Reference vehicle')])
-export('home_architecture',['H01 Cottage','H02 Workshop','H03 Landmark','H04 Cabinet','H05 Kiosk','H06 Walls','H10 Garden','H12 Writing nook','H15 Waymarkers'])
+export('home_architecture',(['H01 Cottage'] if os.environ.get('HOME_LICENSED')!='1' else [])+['H02 Workshop','H03 Landmark','H04 Cabinet','H05 Kiosk','H06 Walls','H10 Garden','H12 Writing nook','H15 Waymarkers'])
 print('HOME_EXPORT_COMPLETE')

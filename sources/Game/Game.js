@@ -163,7 +163,10 @@ export class Game
                 ...(this.homeTerrain ? [
                     [ 'homeArchitecture', 'jack/models/home/home-architecture.glb', 'gltf' ],
                     [ 'homeDetails', 'jack/models/home/home-details.glb', 'gltf' ],
-                    [ 'homeMignon', 'jack/models/home/mignon-mint.glb', 'gltf' ],
+                    [ 'homeMignon', 'jack/models/home/mignon-runtime.glb', 'gltf' ],
+                    [ 'homeCottage', 'jack/models/home/cottage-runtime.glb', 'gltf' ],
+                    [ 'homeWorkbench', 'jack/models/home/workbench-runtime.glb', 'gltf' ],
+                    [ 'homeWateringCan', 'jack/models/home/watering-can-runtime.glb', 'gltf' ],
                     [ 'homeJackIdle', 'jack/home/idle-hands-pockets.png', 'texture', (r) => {r.colorSpace=THREE.SRGBColorSpace;r.magFilter=THREE.NearestFilter;r.minFilter=THREE.NearestFilter;r.generateMipmaps=false;} ],
                     [ 'homeJackWave', 'jack/home/wave.png', 'texture', (r) => {r.colorSpace=THREE.SRGBColorSpace;r.magFilter=THREE.NearestFilter;r.minFilter=THREE.NearestFilter;r.generateMipmaps=false;} ]
                 ] : []),

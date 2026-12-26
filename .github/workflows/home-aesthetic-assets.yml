@@ -1,0 +1,126 @@
+name: Build and verify curated Home assets
+on:
+  push:
+    branches: [world/home-aesthetic]
+    paths: ['art/home/pack_licensed.py','art/home/build_home.py','.github/workflows/home-aesthetic-assets.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      HOME_RUNTIME_ONLY: '1'
+      HOME_LICENSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: licensed-home-candidates
+          run-id: 51868256430
+          github-token: ${{ github.token }}
+          path: /tmp/home-candidates
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: python art/home/pack_licensed.py
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/build_home.py
+      - run: |
+          cp art/home/output/home_architecture.glb static/jack/models/home/home-architecture.glb
+          python - <<'PY'
+          import json,struct,pathlib,hashlib
+          p=pathlib.Path('static/jack/models/home/home-architecture.glb')
+          b=p.read_bytes();n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n])
+          m=dict(bytes=len(b),triangles=sum(j['accessors'][pr['indices']]['count']//3 for me in j['meshes'] for pr in me['primitives']),draws=sum(len(me['primitives']) for me in j['meshes']),sha256=hashlib.sha256(b).hexdigest())
+          p.with_name('manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          items=json.loads(p.with_name('licensed-runtime-manifest.json').read_text())
+          total=m['bytes']+sum(x['bytes'] for x in items)+p.with_name('home-details.glb').stat().st_size
+          print('HOME_TOTAL_BYTES',total,'ARCH',m)
+          assert total<7*1024*1024
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: curated-home-assets
+          path: |
+            static/jack/models/home/*-runtime.glb
+            static/jack/models/home/licensed-runtime-manifest.json
+            static/jack/models/home/home-architecture.glb
+            static/jack/models/home/manifest.json
+            art/home/output/home_blockout.blend
+          retention-days: 14
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: world/home-aesthetic
+      - uses: actions/download-artifact@v4
+        with:
+          name: curated-home-assets
+          path: /tmp/curated
+      - id: commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          cp /tmp/curated/static/jack/models/home/* static/jack/models/home/
+          git add static/jack/models/home
+          git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish reviewed architecture and optimised licensed model variants"
+          git push origin HEAD:refs/heads/world/home-aesthetic
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.publish.outputs.sha }}
+          persist-credentials: false
+      - run: node --test tests/home-terrain.test.mjs tests/home-layout.test.mjs tests/home-polish.test.mjs tests/mignon-asset.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/home-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            const p=await b.newPage({viewport:{width:1200,height:760}}),errors=[];
+            p.on('pageerror',e=>{errors.push(String(e));console.log('AESTHETIC_ERROR',String(e))});
+            await p.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip');
+            await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});
+            const status=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,licensed:document.documentElement.dataset.jackLicensedHome,dog:document.documentElement.dataset.jackMignon,player:window.game?.player?.position?.toArray()}));
+            console.log('AESTHETIC_STATE',JSON.stringify(status));
+            async function capture(name){const im=await p.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:82});const s=im.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('AESTHETIC_IMAGE_'+name,String(i/6000).padStart(3,'0'),s.slice(i,i+6000))}
+            await capture('SPAWN');if(status.state!=='ready'||status.licensed!=='ready'||status.dog!=='mint-cc0')throw Error('Asset integration failed');
+            await p.keyboard.down('ArrowUp');await p.waitForTimeout(1800);await p.keyboard.up('ArrowUp');
+            await p.evaluate(()=>{const g=window.game;g.physicalVehicle.moveTo({x:-4.75,y:1,z:4},Math.PI);g.view.focusPoint.isTracking=true});
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.games,{},{timeout:20000});
+            await p.waitForTimeout(1500);await capture('WORKSHOP');
+            await p.evaluate(()=>window.game.world.areas.landing.points.games.interact());
+            await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-games'&&window.game.modals.state===1,{},{timeout:20000});
+            await p.getByRole('button',{name:'Close games',exact:true}).click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI));
+            await p.waitForTimeout(2000);await capture('COTTAGE');
+            if(errors.length)throw Error(errors.join('; '));
+            console.log('AESTHETIC_PASS')
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: curated-home-runtime-screenshots
+          path: screenshots/
+          retention-days: 14

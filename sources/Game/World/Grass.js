@@ -38,7 +38,7 @@ export class Grass
             
             this.sizeUniform.value = this.size
             this.bladeWidth.value = 0.1 * (1 + this.surfaceOverflow * 0.4)
-            this.bladeHeight.value = 0.6 * (1 + this.surfaceOverflow * 0.4)
+            this.bladeHeight.value = (this.game.homeTerrain ? .34 : .6) * (1 + this.surfaceOverflow * 0.4)
 
             this.geometry.dispose()
             this.setGeometry()
@@ -100,8 +100,8 @@ export class Grass
         const bladePosition = varying(vec2())
 
         this.bladeWidth = uniform(0.1 * (1 + this.surfaceOverflow * 0.5))
-        this.bladeHeight = uniform(0.6 * (1 + this.surfaceOverflow * 0.5))
-        this.bladeHeightRandomness = uniform(0.6)
+        this.bladeHeight = uniform((this.game.homeTerrain ? .34 : .6) * (1 + this.surfaceOverflow * 0.5))
+        this.bladeHeightRandomness = uniform(this.game.homeTerrain ? .82 : .6)
         this.sizeUniform = uniform(this.size)
 
         const bladeShape = uniformArray([

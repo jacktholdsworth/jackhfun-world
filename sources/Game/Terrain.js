@@ -1,7 +1,7 @@
 import * as THREE from 'three/webgpu'
 import { Game } from './Game.js'
 import MeshGridMaterial, { MeshGridMaterialLine } from './Materials/MeshGridMaterial.js'
-import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2 } from 'three/tsl'
+import { color, Fn, mix, round, smoothstep, texture, uniform, uv, vec2, positionWorld } from 'three/tsl'
 
 export class Terrain
 {
@@ -113,7 +113,15 @@ export class Terrain
             if(this.game.homeTerrain) baseColor.assign(mix(color('#b5a57d'),baseColor,terrainData.b.mul(6).clamp(0,1)))
             // Grass
             baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
-            if(this.game.homeTerrain) baseColor.assign(mix(baseColor,color('#d4bd96'),terrainData.r.mul(255/42).clamp(0,1)))
+            if(this.game.homeTerrain){
+                const broad=texture(this.game.noises.perlin,positionWorld.xz.mul(.09)).r
+                const fine=texture(this.game.noises.hash,positionWorld.xz.mul(.44)).r
+                const road=terrainData.r.mul(255/42).clamp(0,1)
+                const gravel=mix(color('#a18b70'),color('#c9b797'),broad.mul(.72).add(fine.mul(.28)))
+                const meadow=mix(color('#71844e'),color('#a0ac70'),broad)
+                baseColor.assign(mix(baseColor,meadow,terrainData.g.mul(.8)))
+                baseColor.assign(mix(baseColor,gravel,road))
+            }
 
             return baseColor.rgb
         })

@@ -51,8 +51,44 @@ export class HomeTerrainWorld{
     colliders:fixedBoxes.map(([,x,z,y,w,h,d])=>({shape:'cuboid',parameters:[w/2,h/2,d/2],position:{x,y,z},category:'object'}))})
   this.crates=crateSpawns.map(([x,z,y])=>this.makeCrate(x,z,y))
   this.installDetails(convert)
+  this.installLicensedHome()
   for(const p of homePoints)this.points[p.id]=this.point(p.x,p.z,p.label,()=>game.modals.open(p.modal))
   document.documentElement.dataset.jackHomeArchitecture='ready'
+ }
+ // Fit reviewed, textured models to the established Home coordinates.
+ // The source GLBs remain untouched in the review artifacts.
+ installLicensedHome(){
+  const g=this.game
+  const adapt=(resource,name,center,width,height,depth,rotation=0)=>{
+   const scene=g.resources[resource].scene.clone(true),root=new THREE.Group()
+   root.name=name
+   const materials=new Map()
+   scene.traverse(o=>{if(o.isMesh){
+    const mat=m=>{
+     if(!materials.has(m)){
+      const base=m.map?texture(m.map,uv()).rgb.mul(color(m.color)):color(m.color)
+      materials.set(m,new MeshDefaultMaterial({colorNode:base,hasWater:false,side:m.side}))
+     }
+     return materials.get(m)
+    }
+    o.material=Array.isArray(o.material)?o.material.map(mat):mat(o.material)
+    o.castShadow=true;o.receiveShadow=true
+   }})
+   scene.rotation.y+=rotation
+   root.add(scene);root.updateMatrixWorld(true)
+   const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),mid=bounds.getCenter(new THREE.Vector3())
+   if(Math.min(size.x,size.y,size.z)<=0)throw Error('Invalid model bounds '+name)
+   // Uniform fit: preserve the reviewed proportions, keep within collider envelope.
+   const scale=Math.min(width/size.x,height/size.y,depth/size.z)
+   scene.position.add(new THREE.Vector3(-mid.x,-bounds.min.y,-mid.z))
+   root.scale.setScalar(scale);root.position.set(center[0],terrainHeight(...center),center[1]);g.scene.add(root)
+   root.updateMatrixWorld(true)
+   return root
+  }
+  this.cottage=adapt('homeCottage','Mint stone cottage',[-10,-6],6.4,6.5,4.9)
+  this.workbench=adapt('homeWorkbench','Mint tool bench',[-12.1,4],.94,1.8,2.35,Math.PI/2)
+  this.wateringCan=adapt('homeWateringCan','Poly Haven watering can',[-7.85,-1.1],.55,.55,.55,.6)
+  document.documentElement.dataset.jackLicensedHome='ready'
  }
  installDetails(convert){
   const g=this.game,library=g.resources.homeDetails.scene

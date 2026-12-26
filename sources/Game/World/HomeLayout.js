@@ -1,15 +1,14 @@
 // Shared collider and interaction plan. Dimensions are full extents in local world units.
 export const fixedBoxes=[
- ['Cottage foundation',-10,-6,.14,9.25,.28,6.25],
- ['Cottage walls',-10,-6,2.0,9,3.8,6],
- ['Cottage porch step',-10,-2.63,.15,1.9,.24,.6],
+ ['Cottage walls',-10,-6,2.1,6.3,4.2,4.7],
+ ['Cottage porch',-10,-3.55,.9,1.6,1.8,.65],
  ['Workshop floor',-10,4,.1,6.2,.2,4.2],
  ['Workshop back',-12.9,4,1.45,.22,2.9,4],
  ['Workshop north wall',-10,2.1,1.45,6,2.9,.22],
  ['Workshop south wall',-10,5.9,1.45,6,2.9,.22],
  ['Workshop front post north',-7.14,2.35,1.4,.28,2.8,.28],
  ['Workshop front post south',-7.14,5.65,1.4,.28,2.8,.28],
- ['Workbench',-12.1,4,.55,.9,1.1,2.7],
+ ['Workbench',-12.1,4,.65,.9,1.3,2.35],
  ['Arcade cabinet',-8.6,5.15,.92,.84,1.78,1],
  ['Home landmark',5,3,.94,5.2,1.88,1],
  ['Map kiosk',8,-1,1.0,1.5,2,.5],

@@ -3,7 +3,7 @@ import { Game } from '../Game.js'
 import { Floor } from './Floor.js'
 import { Grid } from './Grid.js'
 import { Grass } from './Grass.js'
-import { color, float, Fn, instance, normalWorld, positionLocal, texture, vec3, vec4 } from 'three/tsl'
+import { color, float, Fn, instance, normalWorld, positionLocal, texture, vec3, vec4, uniform } from 'three/tsl'
 import { WaterSurface } from './WaterSurface.js'
 import { Areas } from './Areas/Areas.js'
 import { WindLines } from './WindLines.js'
@@ -29,6 +29,9 @@ import { Fences } from './Fences.js'
 import { Benches } from './Benches.js'
 import { Scenery } from './Scenery.js'
 import { HomeTerrainWorld, treeReferences } from './HomeTerrain.js'
+import { Foliage } from './Foliage.js'
+import { terrainHeight,roadDistance } from './HomeTerrainData.js'
+import { fixedBoxes } from './HomeLayout.js'
 
 export class World
 {
@@ -70,6 +73,16 @@ export class World
                 this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, treeReferences(0), '#91aa69', '#d0b76b')
                 this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, treeReferences(1), '#779755', '#a6b46d')
                 this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, treeReferences(2), '#d8878a', '#ebb4a4')
+                // Use the existing foliage shader and sprite art, not new generic primitive bushes.
+                const shrubs=[]
+                const centers=[[-14,-11],[-6,-10],[-14,3],[-11,8],[6,5],[8,-4],[15,12],[-18,-14],[18,-13],[-25,-22]]
+                for(let i=0;i<centers.length;i++)for(let k=0;k<5;k++){
+                    const a=k*2.399+i,r=.36+k*.33,x=centers[i][0]+Math.cos(a)*r,z=centers[i][1]+Math.sin(a)*r
+                    if(roadDistance(x,z)<.8||terrainHeight(x,z)<-.1||fixedBoxes.some(([,cx,cz,,w,,d])=>Math.abs(cx-x)<w/2+.45&&Math.abs(cz-z)<d/2+.45))continue
+                    const o=new THREE.Object3D(),scale=.30+(k%3)*.12
+                    o.position.set(x,terrainHeight(x,z)+scale*.45,z);o.scale.setScalar(scale);shrubs.push(o)
+                }
+                this.homeShrubs=new Foliage(shrubs,uniform(color('#567448')),uniform(color('#91a56a')))
                 this.areas = { landing: new HomeTerrainWorld(this.game) }
                 return
             }

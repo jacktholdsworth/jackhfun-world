@@ -50,8 +50,10 @@ export function terrainHeight(x,z){
 function rectDistance(x,z,cx,cz,w,d){return Math.hypot(Math.max(Math.abs(x-cx)-w/2,0),Math.max(Math.abs(z-cz)-d/2,0))}
 export function terrainChannels(x,z){
  const h=terrainHeight(x,z),d=roadDistance(x,z);
- let grass=smooth(-.1,.8,d)*smooth(-.36,-.06,h);
- for(const b of layout.buildings)grass*=smooth(0,.7,rectDistance(x,z,b.x,b.z,b.width+.5,b.depth+.5));
+ const edge=.17*Math.sin(x*1.73+z*.62)+.11*Math.sin(z*2.14-x*.41);
+ const patches=.78+.22*Math.sin(x*.42+z*.21)*Math.cos(z*.52-x*.16);
+ let grass=smooth(-.1,.85,d+edge)*smooth(-.36,-.06,h)*patches;
+ for(const b of layout.buildings)grass*=smooth(0,.7,rectDistance(x,z,b.x,b.z,b.id==='cottage'?7.2:b.width+.5,b.id==='cottage'?5.7:b.depth+.5));
  grass*=smooth(0,.5,rectDistance(x,z,5,3,5.2,1.2));
  grass*=smooth(0,.5,rectDistance(x,z,8,-1,1.8,1));
  for(const [,cx,cz,,w,,d] of fixedBoxes)grass*=smooth(0,.35,rectDistance(x,z,cx,cz,w+.15,d+.15));
@@ -59,7 +61,7 @@ export function terrainChannels(x,z){
  for(const p of futureLandmarks)grass*=smooth(0,.9,rectDistance(x,z,p.x,p.z,p.w,p.d));
  grass*=smooth(0,.65,rectDistance(x,z,-8,-.7,4.2,2.25));
  // R: slab strength, G: grass, B: water depth, A: signed terrain elevation.
- return [Math.round((1-smooth(-.2,.6,d)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
+ return [Math.round((1-smooth(-.3,.8,d+edge)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
 }
 export function makeRaster(n=512){
  const data=new Uint8Array(n*n*4);
