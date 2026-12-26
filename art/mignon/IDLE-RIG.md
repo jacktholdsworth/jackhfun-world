@@ -1,0 +1,2 @@
+# Mignon idle rig review
+Approved Mint CC0 base remains untouched. Add a body, head and tail skeleton with a continuous six-second idle clip. Original geometry, UV and colour bytes are preserved. Paw vertices retain full body weight; no walking, sliding or artificial body bobbing. Maximum deformation is checked. Inspect actual Blender frames before choosing whether to integrate. This is a conservative idle only, not a locomotion rig. No change to production or the verified world.

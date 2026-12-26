@@ -1,0 +1,38 @@
+name: Review Mignon idle rig on approved mesh
+on:
+  push:
+    branches: [art/mignon-idle-rig]
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: python art/mignon/add_idle_rig.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/mignon/render_idle_rig.py
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          import base64
+          p=Path('art/mignon/rig-review')
+          sheet=Image.new('RGB',(960,620),'#e8e4dc');d=ImageDraw.Draw(sheet)
+          for i in range(6):
+              im=Image.open(p/f'pose-{i}.png').convert('RGB');im.thumbnail((320,290))
+              sheet.paste(im,((i%3)*320+(320-im.width)//2,(i//3)*310))
+              d.text(((i%3)*320+10,(i//3)*310+292),f'Frame {[1,37,61][i%3]}',fill='#32322f')
+          sheet.save(p/'rig-review.jpg',quality=87)
+          s=base64.b64encode((p/'rig-review.jpg').read_bytes()).decode()
+          for i in range(0,len(s),6000):print('MIGNON_RIG_REVIEW',str(i//6000).zfill(4),s[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mignon-idle-rig-review
+          path: art/mignon/rig-review/
+          retention-days: 14
