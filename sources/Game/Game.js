@@ -165,6 +165,7 @@ export class Game
                     [ 'homeDetails', 'jack/models/home/home-details.glb', 'gltf' ],
                     [ 'homeMignon', 'jack/models/home/mignon-idle.glb', 'gltf' ],
                     [ 'homeCottage', 'jack/models/home/cottage-runtime.glb', 'gltf' ],
+                    [ 'homeNature', 'jack/models/home/home-nature.glb', 'gltf' ],
                     [ 'homeWorkbench', 'jack/models/home/workbench-runtime.glb', 'gltf' ],
                     [ 'homeWateringCan', 'jack/models/home/watering-can-runtime.glb', 'gltf' ],
                     ...[['homeGravel','gravel_road'],['homeTrack','grass_path_2'],['homePaving','grey_stone_path']].map(([key,slug])=>[key,'jack/ground/'+slug+'-detail.jpg','texture',r=>{r.colorSpace=THREE.NoColorSpace;r.wrapS=THREE.RepeatWrapping;r.wrapT=THREE.RepeatWrapping;r.minFilter=THREE.LinearMipmapLinearFilter;r.magFilter=THREE.LinearFilter;r.generateMipmaps=true}]),

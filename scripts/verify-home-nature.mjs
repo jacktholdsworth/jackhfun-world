@@ -1,0 +1,15 @@
+import {readFileSync,writeFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';import assert from 'node:assert/strict';
+const p='static/jack/models/home/',source='/tmp/home-nature/';
+const read=f=>{const b=readFileSync(f);return {b,j:JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString())}};
+const a=read(source+'nature-uncompressed.glb'),b=read(p+'home-nature.glb'),m=JSON.parse(readFileSync(source+'source-record.json'));
+const names=j=>j.nodes.map(n=>n.name).sort();
+assert.deepEqual(names(a.j),names(b.j));
+assert.deepEqual(a.j.materials.map(m=>m.name).sort(),b.j.materials.map(m=>m.name).sort());
+const count=j=>j.meshes.reduce((n,m)=>n+m.primitives.reduce((s,p)=>s+j.accessors[p.indices].count/3,0),0);
+assert.ok(count(b.j)<=count(a.j)&&count(b.j)>=count(a.j)*.99);
+const base=JSON.parse(readFileSync(p+'release-runtime-manifest.json')).runtime_model_bytes;
+const total=base+b.b.length;
+assert.ok(total<=5*1024*1024,'Home model budget exceeded: '+total);
+Object.assign(m,{bytes:b.b.length,sha256:createHash('sha256').update(b.b).digest('hex'),runtime_model_bytes:total,triangles:count(b.j)});
+writeFileSync(p+'nature-manifest.json',JSON.stringify(m,null,2)+'\n');console.log('NATURE_METRICS',JSON.stringify(m));

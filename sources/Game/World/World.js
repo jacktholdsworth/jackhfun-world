@@ -35,6 +35,7 @@ import { fixedBoxes, futureLandmarks } from './HomeLayout.js'
 import { landscapePlan } from './HomeWoodlandPlan.js'
 import { installWoodlandDetails } from './HomeWoodlandDetails.js'
 import { plantingPlan } from './HomeGardenPlan.js'
+import { installHomeNature } from './HomeNature.js'
 
 export class World
 {
@@ -73,20 +74,10 @@ export class World
             this.snow = new Snow()
             if(this.game.homeTerrain)
             {
-                this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, treeReferences(0), '#527546', '#91ab65')
-                this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, treeReferences(1), '#3f6643', '#82a365')
-                this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, treeReferences(2), '#798b53', '#c0b779')
-                // Native instanced foliage, arranged as hedges and garden beds.
                 const plan=plantingPlan(roadDistance,terrainHeight,fixedBoxes)
-                const refs=items=>items.map(p=>{
-                    const o=new THREE.Object3D();o.position.set(p.x,terrainHeight(p.x,p.z)+p.size*.47,p.z);o.scale.setScalar(p.size);return o
-                })
                 const landscape=landscapePlan(terrainHeight,roadDistance,fixedBoxes,futureLandmarks)
-                this.homeShrubs=new Foliage(refs([...plan.shrubs.filter(p=>p.style===0),...landscape.shrubs]),uniform(color('#355e39')),uniform(color('#789950')))
-                this.homeBorderPlants=new Foliage(refs(plan.shrubs.filter(p=>p.style===1)),uniform(color('#5c7842')),uniform(color('#a0ad68')))
-                this.homeFlowers=['#f3e4bb','#cf9c86','#e2be6d'].map((c,i)=>new Flowers(plan.flowers.filter(p=>p.style===i).map(p=>({...p,y:terrainHeight(p.x,p.z)})),c))
+                this.homeNature=installHomeNature(this.game,plan,landscape)
                 this.homePlantingCounts={shrubs:plan.shrubs.length,flowers:plan.flowers.length}
-                this.homeWoodlandDetails=installWoodlandDetails(this.game,landscape)
                 this.homeLandscapeCounts={shrubs:landscape.shrubs.length,stones:landscape.stones.length,reeds:landscape.reeds.length}
                 this.areas = { landing: new HomeTerrainWorld(this.game) }
                 return
