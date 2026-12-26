@@ -2,7 +2,7 @@ import * as THREE from 'three/webgpu'
 import { color, texture, uv } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { InteractivePoints } from '../InteractivePoints.js'
-import { makeRaster, makePositions, terrainHeight, roadDistance } from './HomeTerrainData.js'
+import { makeRaster, makeGroundRaster, makePositions, terrainHeight, roadDistance } from './HomeTerrainData.js'
 import { fixedBoxes, homePoints, crateSpawns, lanternSpawns, futureLandmarks } from './HomeLayout.js'
 
 export function installHomeTerrain(game){
@@ -14,6 +14,9 @@ export function installHomeTerrain(game){
  // The original Floor consumes only the regular height-grid positions.
  game.resources.terrainModel={scene:{children:[{geometry}]}}
  game.resources.terrainTexture=texture
+ const groundMask=new THREE.DataTexture(makeGroundRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
+ groundMask.colorSpace=THREE.NoColorSpace;groundMask.flipY=false;groundMask.minFilter=THREE.LinearFilter;groundMask.magFilter=THREE.LinearFilter;groundMask.generateMipmaps=false;groundMask.needsUpdate=true
+ game.resources.homeGroundMask=groundMask
  document.documentElement.dataset.jackTerrain='original-home'
 }
 
@@ -44,7 +47,16 @@ export class HomeTerrainWorld{
   const model=game.resources.homeArchitecture.scene.clone(true)
   model.name='Home architecture'
   const mats=new Map()
-  const convert=m=>{if(!mats.has(m))mats.set(m,new MeshDefaultMaterial({colorNode:color(m.color),hasWater:true}));return mats.get(m)}
+  const convert=m=>{
+   if(!mats.has(m)){
+    const name=m.name.toLowerCase()
+    // The original slate palette produced a checkerboard roof at gameplay distance.
+    const slate=name.startsWith('slate')
+    const c=slate?color(name.includes('light')?'#535d60':name.includes('dark')?'#454e51':'#4d575a'):color(m.color)
+    mats.set(m,new MeshDefaultMaterial({colorNode:c,hasWater:true}))
+   }
+   return mats.get(m)
+  }
   model.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material)})
   this.architecture=game.objects.add({model,updateMaterials:false,castShadow:true,receiveShadow:true},
    {type:'fixed',position:new THREE.Vector3(),friction:.65,restitution:.1,

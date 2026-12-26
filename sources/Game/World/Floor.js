@@ -62,8 +62,24 @@ export class Floor
             const slab = slabTerrain.mul(slabNoise)
             // return vec3(slab)
             
-            const finalColor = this.game.homeTerrain ? baseColor : mix(baseColor, slabColor, slab)
-            return finalColor
+            if(this.game.homeTerrain){
+                const p=positionWorld.xz
+                const masks=texture(this.game.resources.homeGroundMask,p.div(192).add(.5))
+                const gravel=texture(this.game.resources.homeGravel,p.mul(.38)).r
+                const track=texture(this.game.resources.homeTrack,p.mul(.48)).r
+                const paving=texture(this.game.resources.homePaving,p.mul(.54)).r
+                const broad=texture(this.game.noises.perlin,p.mul(.085)).r
+                // Neutral detail maps preserve the hand-picked palette. Strong enough
+                // to survive the overhead camera and mipmaps, but not photorealistic.
+                const roadColor=mix(color('#88745d'),color('#b7a188'),broad.mul(.55).add(.20))
+                    .mul(gravel.sub(.5).mul(1.35).add(1))
+                    .mul(track.sub(.5).mul(2.15).add(1))
+                    .mul(masks.a.mul(.12).oneMinus())
+                const pathColor=color('#9b906c').mul(track.sub(.5).mul(2.25).add(1))
+                const stoneColor=color('#a19b86').mul(paving.sub(.5).mul(2.7).add(1))
+                return mix(mix(mix(baseColor,roadColor,masks.r),pathColor,masks.b),stoneColor,masks.g)
+            }
+            return mix(baseColor, slabColor, slab)
         })()
 
         // Material

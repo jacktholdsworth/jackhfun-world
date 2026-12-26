@@ -48,6 +48,29 @@ export function terrainHeight(x,z){
  return mix(mix(heights[i][j],heights[i+1][j],a),mix(heights[i][j+1],heights[i+1][j+1],a),b);
 }
 function rectDistance(x,z,cx,cz,w,d){return Math.hypot(Math.max(Math.abs(x-cx)-w/2,0),Math.max(Math.abs(z-cz)-d/2,0))}
+// A separately sampled material map: surface only, never modifies the physics grid.
+// R = driveway, G = garden stone, B = worn footpath, A = wheel wear.
+// Mask priorities are explicit so that the courtyard cannot bleed into the driving lane.
+export function groundMasks(x,z){
+ const h=terrainHeight(x,z),d=roadDistance(x,z);
+ const edge=.12*Math.sin(x*1.73+z*.62)+.09*Math.sin(z*2.14-x*.41);
+ const dry=smooth(-.25,-.04,h);
+ const road=(1-smooth(-.26,.40,d+edge))*dry;
+ // Workshop apron, cottage threshold and the small reading garden.
+ const court=Math.min(rectDistance(x,z,-8.5,-1.75,3.45,2.8),rectDistance(x,z,-10,-3.12,2.7,1.1),rectDistance(x,z,-6.6,4,2.0,2.8));
+ const stone=(1-smooth(.04,.36,court+edge*.4))*(1-road)*dry;
+ const trail=Math.min(segmentDistance(x,z,[-8.8,-.65],[-8.8,1.7]),segmentDistance(x,z,[-8.8,1.7],[-6.5,3.1]),segmentDistance(x,z,[-8.8,-.65],[-5.9,-2.0]));
+ const path=(1-smooth(.34,.67,trail+edge*.3))*(1-road)*(1-stone)*dry;
+ let lane=Infinity;
+ for(const route of routes)for(let i=1;i<route.points.length;i++)lane=Math.min(lane,segmentDistance(x,z,route.points[i-1],route.points[i]));
+ const rut=(1-smooth(.12,.38,Math.abs(lane-.73)))*road*(1-stone);
+ return [road,stone,path,rut].map(v=>Math.round(clamp(v,0,1)*255));
+}
+export function makeGroundRaster(n=512){
+ const data=new Uint8Array(n*n*4);
+ for(let j=0;j<n;j++)for(let i=0;i<n;i++)data.set(groundMasks((i+.5)/n*SIZE-96,(j+.5)/n*SIZE-96),(j*n+i)*4);
+ return data;
+}
 export function terrainChannels(x,z){
  const h=terrainHeight(x,z),d=roadDistance(x,z);
  const edge=.17*Math.sin(x*1.73+z*.62)+.11*Math.sin(z*2.14-x*.41);
@@ -60,6 +83,7 @@ export function terrainChannels(x,z){
  for(const [cx,cz] of lanternSpawns)grass*=smooth(0,.3,rectDistance(x,z,cx,cz,.52,.52));
  for(const p of futureLandmarks)grass*=smooth(0,.9,rectDistance(x,z,p.x,p.z,p.w,p.d));
  grass*=smooth(0,.65,rectDistance(x,z,-8,-.7,4.2,2.25));
+ const surface=groundMasks(x,z);grass*=1-Math.max(surface[1],surface[2])/255;
  // R: slab strength, G: grass, B: water depth, A: signed terrain elevation.
  return [Math.round((1-smooth(-.3,.8,d+edge)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
 }

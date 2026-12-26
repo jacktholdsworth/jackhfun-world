@@ -1,0 +1,88 @@
+name: Home ground materials and visual gate
+on:
+  push:
+    branches: [world/home-ground]
+    paths: ['sources/**','tests/home-ground.test.mjs','.github/workflows/home-ground-integration.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: world/home-ground
+      - uses: actions/download-artifact@v4
+        with:
+          name: ground-texture-review
+          run-id: 51869998870
+          github-token: ${{ github.token }}
+          path: /tmp/ground
+      - id: commit
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p static/jack/ground
+          cp /tmp/ground/*-detail.jpg /tmp/ground/manifest.json static/jack/ground/
+          node --test tests/home-ground.test.mjs
+          git add static/jack/ground
+          if ! git diff --cached --quiet; then
+            git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Import reviewed CC0 ground detail maps"
+            git push origin HEAD:refs/heads/world/home-ground
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.publish.outputs.sha }}
+          persist-credentials: false
+      - run: node --test tests/home-terrain.test.mjs tests/home-layout.test.mjs tests/home-polish.test.mjs tests/mignon-asset.test.mjs tests/home-ground.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/home-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const url='http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip';
+          const errors=[];
+          async function start(p){p.on('pageerror',e=>{errors.push(String(e));console.log('GROUND_ERROR',String(e))});await p.goto(url);await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,ground:!!window.game?.resources?.homeGroundMask,licensed:document.documentElement.dataset.jackLicensedHome}));console.log('GROUND_STATE',JSON.stringify(state));if(state.state!=='ready'||!state.ground||state.licensed!=='ready')throw Error('Ground startup failed')}
+          async function capture(p,name){const im=await p.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:82});const s=im.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('GROUND_RUNTIME_'+name,String(i/6000).padStart(3,'0'),s.slice(i,i+6000))}
+          try{
+            const p=await b.newPage({viewport:{width:1200,height:760}});await start(p);await p.waitForTimeout(1200);await capture(p,'SPAWN');
+            const initial=await p.evaluate(()=>window.game.player.position.toArray());
+            await p.keyboard.down('ArrowUp');await p.waitForTimeout(2000);await p.keyboard.up('ArrowUp');
+            const pos=await p.evaluate(()=>window.game.player.position.toArray());if(Math.hypot(pos[0]-initial[0],pos[2]-initial[2])<.4)throw Error('No driving movement');
+            await p.evaluate(()=>{const g=window.game;g.physicalVehicle.moveTo({x:-4.75,y:1,z:4},Math.PI);g.view.focusPoint.isTracking=true});
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.games,{},{timeout:20000});
+            await p.waitForTimeout(1200);await capture(p,'WORKSHOP');
+            await p.evaluate(()=>window.game.world.areas.landing.points.games.interact());await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-games'&&window.game.modals.state===1,{},{timeout:20000});
+            await p.getByRole('button',{name:'Close games',exact:true}).click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI));await p.waitForTimeout(1500);await capture(p,'GARDEN');
+            await p.close();
+            const mobile=await b.newPage({viewport:{width:412,height:892},isMobile:true,hasTouch:true,deviceScaleFactor:1});await start(mobile);await mobile.waitForTimeout(1500);await capture(mobile,'MOBILE');await mobile.close();
+            if(errors.length)throw Error(errors.join('; '));console.log('GROUND_RUNTIME_PASS')
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-ground-runtime-screenshots
+          path: screenshots/
+          retention-days: 14

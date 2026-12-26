@@ -167,6 +167,7 @@ export class Game
                     [ 'homeCottage', 'jack/models/home/cottage-runtime.glb', 'gltf' ],
                     [ 'homeWorkbench', 'jack/models/home/workbench-runtime.glb', 'gltf' ],
                     [ 'homeWateringCan', 'jack/models/home/watering-can-runtime.glb', 'gltf' ],
+                    ...[['homeGravel','gravel_road'],['homeTrack','grass_path_2'],['homePaving','grey_stone_path']].map(([key,slug])=>[key,'jack/ground/'+slug+'-detail.jpg','texture',r=>{r.colorSpace=THREE.NoColorSpace;r.wrapS=THREE.RepeatWrapping;r.wrapT=THREE.RepeatWrapping;r.minFilter=THREE.LinearMipmapLinearFilter;r.magFilter=THREE.LinearFilter;r.generateMipmaps=true}]),
                     [ 'homeJackIdle', 'jack/home/idle-hands-pockets.png', 'texture', (r) => {r.colorSpace=THREE.SRGBColorSpace;r.magFilter=THREE.NearestFilter;r.minFilter=THREE.NearestFilter;r.generateMipmaps=false;} ],
                     [ 'homeJackWave', 'jack/home/wave.png', 'texture', (r) => {r.colorSpace=THREE.SRGBColorSpace;r.magFilter=THREE.NearestFilter;r.minFilter=THREE.NearestFilter;r.generateMipmaps=false;} ]
                 ] : []),
