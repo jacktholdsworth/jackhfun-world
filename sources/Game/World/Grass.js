@@ -9,7 +9,8 @@ export class Grass
     {
         this.game = Game.getInstance()
 
-        this.subdivisions = 280
+        // Reduce grass vertex count on compatibility/mobile only; retain full desktop detail.
+        this.subdivisions = this.game.homeTerrain && this.game.quality.level===1 ? 224 : 280
         const halfExtent = this.game.view.optimalArea.radius
         this.size = halfExtent * 2
         this.count = this.subdivisions * this.subdivisions

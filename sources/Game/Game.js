@@ -161,7 +161,7 @@ export class Game
                 [ 'sceneryModel',                          `scenery/scenery${compressedModelSuffix}.glb${cb}`,                                   'gltf' ],
                 [ 'jackLandmark', 'jack/models/jack-landmark.glb', 'gltf' ],
                 ...(this.homeTerrain ? [
-                    [ 'homeArchitecture', 'jack/models/home/home-architecture.glb', 'gltf' ],
+                    [ 'homeArchitecture', 'jack/models/home/home-architecture-runtime.glb', 'gltf' ],
                     [ 'homeDetails', 'jack/models/home/home-details.glb', 'gltf' ],
                     [ 'homeMignon', 'jack/models/home/mignon-runtime.glb', 'gltf' ],
                     [ 'homeCottage', 'jack/models/home/cottage-runtime.glb', 'gltf' ],

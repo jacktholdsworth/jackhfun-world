@@ -15,7 +15,7 @@ export class Leaves
         //     return
 
         const power = Math.round(remap((this.game.yearCycles.properties.leaves.value), 0.25, 1, 7, 11))
-        this.count = Math.pow(2, power)
+        this.count = this.game.homeTerrain ? Math.min(256,Math.pow(2,power)) : Math.pow(2,power)
         // this.count = Math.pow(2, 12)
 
         // Debug
@@ -57,7 +57,7 @@ export class Leaves
         this.focusPoint = uniform(vec2())
         this.vehicleVelocity = uniform(vec3())
         this.vehiclePosition = uniform(vec3())
-        this.scale = uniform(0.25)
+        this.scale = uniform(this.game.homeTerrain ? .15 : .25)
         this.rotationFrequency = uniform(3)
         this.rotationElevationMultiplier = uniform(1)
         this.pushSidewaysMultiplier = uniform(20)
@@ -94,8 +94,8 @@ export class Leaves
         const weightBuffer = instancedArray(weightArray, 'float')
 
         // Color buffer
-        const colorA = uniform(color(0x95513a))// 0x999257
-        const colorB = uniform(color(0xf56a3a))// 0xcc8214
+        const colorA = uniform(color(this.game.homeTerrain?0x7e6840:0x95513a))// 0x999257
+        const colorB = uniform(color(this.game.homeTerrain?0xb6a06a:0xf56a3a))// 0xcc8214
         const colorNode = Fn(() =>
         {
             const mixStrength = hash(instanceIndex.add(99))

@@ -81,8 +81,8 @@ export class InteractivePoints
 
         // Uniforms
         this.playerPosition = uniform(vec2())
-        this.backColor = uniform(color('#251f2b'))
-        this.frontColor = uniform(color('#ffffff'))
+        this.backColor = uniform(color(this.game.homeTerrain?'#294638':'#251f2b'))
+        this.frontColor = uniform(color(this.game.homeTerrain?'#f5e6c6':'#ffffff'))
 
         // Debug
         if(this.game.debug.active)
@@ -212,8 +212,8 @@ export class InteractivePoints
         const height = 64
         const textPaddingLeft = align === InteractivePoints.ALIGN_LEFT ? 60 : 12
         const textPaddingRight = align === InteractivePoints.ALIGN_LEFT ? 12 : 60
-        const textOffsetVertical = 2
-        const font = `700 ${height}px "Amatic SC"`
+        const textOffsetVertical = this.game.homeTerrain ? 0 : 2
+        const font = this.game.homeTerrain ? `600 35px system-ui, sans-serif` : `700 ${height}px "Amatic SC"`
 
         const canvas = document.createElement('canvas')
         canvas.style.position = 'fixed'

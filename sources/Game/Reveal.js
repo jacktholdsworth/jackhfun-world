@@ -230,6 +230,15 @@ export class Reveal
             this.game.server.start()
 
             this.game.menu.preopen()
+            // At terminal arrival, settle the tracking target before exposing the ready state.
+            // Otherwise the reveal can finish well before the camera catches up on slow GPUs.
+            if(this.game.homeTerrain){
+                const v=this.game.view,p=v.focusPoint.trackedPosition
+                const bias=Math.max(0,1-Math.hypot(p.x,p.z-9)/13)
+                v.zoom.baseRatio=0;v.zoom.ratio=0;v.zoom.smoothedRatio=0
+                v.focusPoint.position.set(p.x-8.1*bias,p.y,p.z-9.0*bias)
+                v.focusPoint.smoothedPosition.copy(v.focusPoint.position)
+            }
             document.documentElement.dataset.jackWorldState = 'ready'
             if(this.game.homeWelcomeWeather){
                 const g=this.game,start=g.ticker.elapsed

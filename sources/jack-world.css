@@ -16,3 +16,11 @@ html[data-jack-terrain="original-home"] .jack-home-modal .jack-game-link{backgro
 html[data-jack-terrain="original-home"] .jack-home-modal .jack-game-link strong{font-family:Georgia,serif;font-weight:600}
 html[data-jack-terrain="original-home"] .jack-home-modal .jack-game-link span,html[data-jack-terrain="original-home"] .jack-home-modal p{font-family:system-ui,sans-serif;line-height:1.5}
 @media(max-width:600px){html[data-jack-terrain="original-home"] #jack-escape a{min-height:44px;font-size:11px;padding:7px 9px;box-sizing:border-box}}
+
+/* Complete the same palette across native menu and map controls. */
+html[data-jack-terrain="original-home"] :is(.menu-trigger,.map-trigger,.menu .close,.map .close) .button-inner{background:linear-gradient(145deg,#48634a,#263e32)}
+html[data-jack-terrain="original-home"] .menu :is(.previews,.contents,.content),html[data-jack-terrain="original-home"] .map{background:radial-gradient(ellipse at top left,#344a39,#1b2b24)}
+html[data-jack-terrain="original-home"] .jack-home-modal .title{font-family:Georgia,serif;font-size:1.75rem;font-weight:600;line-height:1.2;color:#f2e5c9}
+html[data-jack-terrain="original-home"] .jack-home-modal .content{background:#263e32;color:#f2e5c9}
+html[data-jack-terrain="original-home"] :is(.menu-trigger,.map-trigger):focus-visible{outline:2px solid #f2e5c9;outline-offset:-4px}
+@media(max-width:600px){html[data-jack-terrain="original-home"] #jack-escape{max-width:calc(100vw - 52px)}html[data-jack-terrain="original-home"] #jack-escape a{padding:7px 8px;min-height:44px;white-space:nowrap}}
