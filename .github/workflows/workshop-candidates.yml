@@ -1,0 +1,54 @@
+name: Compare open workshop architecture
+on:
+  push:
+    branches: [art/workshop-candidates]
+    paths: ['art/home/review_workshop.py','.github/workflows/workshop-candidates.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          mkdir -p art/home/workshop-review
+          cd art/home/workshop-review
+          curl -fL --max-time 35 'https://mint.gg/examples/library-imports/low-poly-open-barn.glb' -o low-poly-open-barn.glb
+          for slug in firewood-storage-shed car-mechanic-workshop potting-shed; do
+            curl -fL --max-time 35 --retry 1 "https://mint.gg/free-3d-models/download/$slug.glb" -o "$slug.glb" || { echo "Unavailable $slug"; rm -f "$slug.glb"; }
+          done
+          python - <<'PY'
+          import pathlib,struct
+          for p in pathlib.Path('.').glob('*.glb'):
+              b=p.read_bytes()
+              if b[:4]!=b'glTF' or len(b)!=struct.unpack_from('<I',b,8)[0]:p.unlink()
+          assert len(list(pathlib.Path('.').glob('*.glb')))>=2
+          PY
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/review_workshop.py
+      - run: |
+          python - <<'PY'
+          from PIL import Image, ImageDraw
+          from pathlib import Path
+          import json,base64
+          p=Path('art/home/workshop-review')
+          m=json.loads((p/'manifest.json').read_text())
+          for a in m:
+              name=a['name'];sheet=Image.new('RGB',(800,730),'#e9e6de');d=ImageDraw.Draw(sheet)
+              for j in range(4):
+                  im=Image.open(p/f'{name}-{j}.png').convert('RGB');im.thumbnail((400,340));sheet.paste(im,(400*(j%2)+(400-im.width)//2,350*(j//2)))
+              d.text((12,707),f"{name} | {a['triangles']:,} triangles | CC0",fill='#34342c')
+              dest=p/f'{name}-review.jpg';sheet.save(dest,quality=85)
+              s=base64.b64encode(dest.read_bytes()).decode()
+              for i in range(0,len(s),6000):print('WORKSHOP_REVIEW_'+name,str(i//6000).zfill(4),s[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workshop-model-review
+          path: art/home/workshop-review/
+          retention-days: 14
