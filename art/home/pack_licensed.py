@@ -2,10 +2,9 @@
 This engine uses base colour only. Source PBR maps remain in the review artifacts.
 No mesh decimation or UV edits. Repack buffer views after dropping unused textures.
 """
-import hashlib,io,json,struct,sys,subprocess,tempfile
+import hashlib,io,json,struct,sys
 from pathlib import Path
 from PIL import Image
-from collections import OrderedDict
 dst=Path('static/jack/models/home')
 sources=Path('/tmp/home-candidates')
 entries=[
@@ -20,18 +19,21 @@ for slug,p,name,expected,cap,quality in entries:
     assert b[:4]==b'glTF'
     n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);binary=b[28+n:]
     source_bytes=len(b)
-    # Some Poly Haven distributions require a compressed geometry extension.
-    # Blender already successfully imported these exact reviewed source files.
-    # Normalize through its glTF exporter before doing byte-level repacking.
-    if j.get('extensionsRequired'):
-        print('NORMALIZE_GLTF',slug,j['extensionsRequired'])
-        with tempfile.TemporaryDirectory() as tmp:
-            normalized=Path(tmp)/'normalized.glb'
-            code="import bpy; bpy.ops.object.select_all(action='SELECT'); bpy.ops.object.delete(use_global=False); bpy.ops.import_scene.gltf(filepath="+repr(str(p.resolve()))+"); bpy.ops.export_scene.gltf(filepath="+repr(str(normalized))+",export_format='GLB',export_yup=True)"
-            subprocess.run(['blender','-b','-t','2','--python-exit-code','1','--python-expr',code],check=True)
-            b=normalized.read_bytes()
-        n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n]);binary=b[28+n:]
-    assert len(j['buffers'])==1 and not j.get('extensionsRequired'),(slug,j.get('extensionsRequired'))
+    # EXT_texture_webp changes only the image source pointer. Decode that
+    # actual image with Pillow and write core JPEG/PNG; never re-export geometry.
+    required=set(j.get('extensionsRequired',[]))
+    assert required <= {'EXT_texture_webp'}, (slug,required)
+    assert len(j['buffers'])==1,slug
+    for t in j['textures']:
+        ext=t.get('extensions',{})
+        if 'EXT_texture_webp' in ext:
+            t['source']=ext.pop('EXT_texture_webp')['source']
+        assert not ext,(slug,ext)
+        t.pop('extensions',None)
+    for k in ['extensionsRequired','extensionsUsed']:
+        if k in j:
+            j[k]=[e for e in j[k] if e!='EXT_texture_webp']
+            if not j[k]:del j[k]
     oldviews=j['bufferViews'];oldimages=j['images'];oldtex=j['textures']
     usedtex=[]
     for m in j['materials']:
@@ -72,6 +74,12 @@ for slug,p,name,expected,cap,quality in entries:
     j['buffers'][0]['byteLength']=len(data)
     js=json.dumps(j,separators=(',',':')).encode();js+=b' '*((-len(js))%4)
     result=struct.pack('<4sII',b'glTF',2,28+len(js)+len(data))+struct.pack('<II',len(js),0x4e4f534a)+js+struct.pack('<II',len(data),0x004e4942)+data
+    # Verify geometry data is byte-identical for every accessor, including UVs.
+    for old_i,new_i in views.items():
+        if old_i in replacements:continue
+        a,bv=oldviews[old_i],newviews[new_i]
+        assert binary[a.get('byteOffset',0):a.get('byteOffset',0)+a['byteLength']]==data[bv['byteOffset']:bv['byteOffset']+bv['byteLength']]
+    assert all(im['mimeType'] in ('image/jpeg','image/png') for im in j['images'])
     (dst/name).write_bytes(result)
     triangles=sum(j['accessors'][pr['indices']]['count']//3 for m in j['meshes'] for pr in m['primitives'])
     manifest.append(dict(name=name,source='https://mint.gg/free-3d-models/'+slug,license='CC0-1.0',original_sha256=expected,sha256=hashlib.sha256(result).hexdigest(),bytes=len(result),triangles=triangles,texture_cap=cap,source_bytes=source_bytes))
