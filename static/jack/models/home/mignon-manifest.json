@@ -1,0 +1,12 @@
+{
+  "source": "https://mint.gg/free-3d-models/pomeranian-dog",
+  "license": "CC0-1.0",
+  "source_sha256": "e815f62aa3aeb4787505635dc526d8b2b62a512a64b26165c59afa40468e89f3",
+  "sha256": "a7125407d61ca014975adc421621f37309bb932633d0ee84887ee94cadfead7a",
+  "bytes": 2974336,
+  "triangles": 19586,
+  "images": 3,
+  "animations": 0,
+  "approved_review_run": 51866939612,
+  "texture_optimisation": "1024px cap and opaque base colour JPEG q94 if needed; original geometry retained"
+}
