@@ -8,5 +8,6 @@
   "triangles": 49662,
   "original_triangles": 49678,
   "removed_triangles": 16,
-  "runtime_model_bytes": 3805728
+  "mignon_runtime": "mignon-idle.glb",
+  "runtime_model_bytes": 4099380
 }

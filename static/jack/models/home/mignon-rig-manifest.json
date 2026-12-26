@@ -1,0 +1,13 @@
+{
+  "source_sha256": "dcf20899ce8e6a6f674eba78d27e8235e2d1ca7b14ba26af9ce5eac713d71acf",
+  "sha256": "b9b1cc2ecaf753c4e553312a549af6fda2d0b2277eeb3e86ba73561e0347c828",
+  "bytes": 1169964,
+  "vertices": 14565,
+  "triangles": 19586,
+  "clips": 1,
+  "joints": 3,
+  "head_vertices": 2875,
+  "tail_vertices": 3863,
+  "max_local_displacement": 0.07272681027721387,
+  "license": "CC0-1.0"
+}
