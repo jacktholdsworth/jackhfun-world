@@ -10,9 +10,11 @@ const rng = new alea('flowers')
 
 export class Flowers
 {
-    constructor()
+    constructor(homePlan = null, homeColor = '#ffffff')
     {
         this.game = Game.getInstance()
+        this.homePlan = homePlan
+        this.homeColor = homeColor
 
         // Debug
         if(this.game.debug.active)
@@ -47,6 +49,12 @@ export class Flowers
     setClusters()
     {
         this.transformMatrices = []
+        if(this.homePlan){
+            for(const p of this.homePlan){
+                const o=new THREE.Object3D();o.position.set(p.x,p.y+.16,p.z);o.rotation.y=2.399*p.x;o.scale.setScalar(p.size);o.updateMatrix();this.transformMatrices.push(o.matrix)
+            }
+            return
+        }
 
         let i = 0
         for(const reference of this.game.resources.flowersReferencesModel.scene.children)
@@ -119,7 +127,7 @@ export class Flowers
 
     setMaterial()
     {
-        const baseColor = uniform(color('#ffffff'))
+        const baseColor = uniform(color(this.homeColor))
 
         this.material = new MeshDefaultMaterial({
             side: THREE.DoubleSide,

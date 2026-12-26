@@ -2,6 +2,7 @@
 // Same 192 x 192 extent and 129 x 129 physics grid as the upstream engine.
 import layout from '../../../docs/world/home/layout.json' with { type: 'json' };
 import {fixedBoxes,lanternSpawns,futureLandmarks} from './HomeLayout.js';
+import {bedStrength} from './HomeGardenPlan.js';
 export const SIZE=192, GRID=128, CELL=1.5, HEIGHT_STEP=3/128;
 export const HEIGHT_OFFSET=64;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -9,19 +10,19 @@ const smooth=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t)};
 const mix=(a,b,t)=>a+(b-a)*t;
 export const routes=[
  {points:layout.roads.loop,r:layout.roads.width/2},
- ...layout.roads.spurs.map(points=>({points,r:1.85})),
- {points:[[13,-8],[20,-8],[33,-6],[48,-12],[61,-12]],r:2.3},
- {points:[[6,-12],[6,-18],[9,-31],[16,-44],[16,-60]],r:2.3},
- {points:[[0,9],[0,18],[4,31],[16,45],[23,57]],r:2.3},
- {points:[[0,9],[-20,10],[-33,8],[-45,18],[-60,21]],r:2.3},
+ ...layout.roads.spurs.map(points=>({points,r:1.42})),
+ {points:[[13,-8],[20,-8],[33,-6],[48,-12],[61,-12]],r:1.7},
+ {points:[[6,-12],[6,-18],[9,-31],[16,-44],[16,-60]],r:1.7},
+ {points:[[0,9],[0,18],[4,31],[16,45],[23,57]],r:1.7},
+ {points:[[0,9],[-20,10],[-33,8],[-45,18],[-60,21]],r:1.7},
  {points:[[6,-12],[9,-14]],r:1.5}
 ];
 function segmentDistance(x,z,a,b){const dx=b[0]-a[0],dz=b[1]-a[1],d=dx*dx+dz*dz;const t=d?clamp(((x-a[0])*dx+(z-a[1])*dz)/d,0,1):0;return Math.hypot(x-a[0]-dx*t,z-a[1]-dz*t)}
 export function roadDistance(x,z){
  let d=Infinity;
  for(const {points,r} of routes)for(let i=1;i<points.length;i++)d=Math.min(d,segmentDistance(x,z,points[i-1],points[i])-r);
- return Math.min(d,Math.hypot(x,z-9)-3,Math.hypot(x-9,z+14)-1.65,
- ...[[61,-12],[16,-60],[23,57],[-60,21]].map(([a,b])=>Math.hypot(x-a,z-b)-3.8));
+ return Math.min(d,Math.hypot(x,z-9)-2.45,Math.hypot(x-9,z+14)-1.65,
+ ...[[61,-12],[16,-60],[23,57],[-60,21]].map(([a,b])=>Math.hypot(x-a,z-b)-3.2));
 }
 const ellipse=(x,z,cx,cz,sx,sz)=>Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
 export function rawHeight(x,z){
@@ -31,7 +32,8 @@ export function rawHeight(x,z){
  const rr=Math.hypot(x,z);
  const shore=-1.5*smooth(radius-6,radius+7,rr);
  const relief=3.4*ellipse(x,z,-33,-31,20,19)+2.6*ellipse(x,z,40,-35,22,16)
- +2.2*ellipse(x,z,-43,31,19,21)+1.7*ellipse(x,z,38,36,21,18);
+ +2.2*ellipse(x,z,-43,31,19,21)+1.7*ellipse(x,z,38,36,21,18)
+ +1.25*ellipse(x,z,-23,-12,7,10)+1.05*ellipse(x,z,24,12,8,10);
  const terrace=smooth(22,35,Math.max(Math.abs(x),Math.abs(z)*20/18));
  // Flatten Home and route corridors; gradual transitions around tracks.
  const routeBlend=smooth(0.6,14,roadDistance(x,z));
@@ -75,7 +77,7 @@ export function terrainChannels(x,z){
  const h=terrainHeight(x,z),d=roadDistance(x,z);
  const edge=.17*Math.sin(x*1.73+z*.62)+.11*Math.sin(z*2.14-x*.41);
  const patches=.78+.22*Math.sin(x*.42+z*.21)*Math.cos(z*.52-x*.16);
- let grass=smooth(-.1,.85,d+edge)*smooth(-.36,-.06,h)*patches;
+ let grass=smooth(-.18,.50,d+edge)*smooth(-.36,-.06,h)*patches;
  for(const b of layout.buildings)grass*=smooth(0,.7,rectDistance(x,z,b.x,b.z,b.id==='cottage'?7.2:b.width+.5,b.id==='cottage'?5.7:b.depth+.5));
  grass*=smooth(0,.5,rectDistance(x,z,5,3,5.2,1.2));
  grass*=smooth(0,.5,rectDistance(x,z,8,-1,1.8,1));
@@ -84,8 +86,9 @@ export function terrainChannels(x,z){
  for(const p of futureLandmarks)grass*=smooth(0,.9,rectDistance(x,z,p.x,p.z,p.w,p.d));
  grass*=smooth(0,.65,rectDistance(x,z,-8,-.7,4.2,2.25));
  const surface=groundMasks(x,z);grass*=1-Math.max(surface[1],surface[2])/255;
+ grass*=1-bedStrength(x,z)*.84;
  // R: slab strength, G: grass, B: water depth, A: signed terrain elevation.
- return [Math.round((1-smooth(-.3,.8,d+edge)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
+ return [Math.round((1-smooth(-.22,.42,d+edge)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
 }
 export function makeRaster(n=512){
  const data=new Uint8Array(n*n*4);

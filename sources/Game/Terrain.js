@@ -110,7 +110,7 @@ export class Terrain
             // Dirt and water
             const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus()))
 
-            if(this.game.homeTerrain) baseColor.assign(mix(color('#b5a57d'),baseColor,terrainData.b.mul(6).clamp(0,1)))
+            if(this.game.homeTerrain) baseColor.assign(mix(color('#988b6d'),baseColor,terrainData.b.mul(6).clamp(0,1)))
             // Grass
             baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
             if(this.game.homeTerrain){
@@ -118,8 +118,8 @@ export class Terrain
                 const fine=texture(this.game.noises.hash,positionWorld.xz.mul(.44)).r
                 const road=terrainData.r.mul(255/42).clamp(0,1)
                 const gravel=mix(color('#a18b70'),color('#c9b797'),broad.mul(.72).add(fine.mul(.28)))
-                const meadow=mix(color('#71844e'),color('#a0ac70'),broad)
-                baseColor.assign(mix(baseColor,meadow,terrainData.g.mul(.8)))
+                const meadow=mix(color('#597845'),color('#92a56a'),broad)
+                baseColor.assign(mix(baseColor,meadow,terrainData.g.mul(.86)))
                 baseColor.assign(mix(baseColor,gravel,road))
             }
 

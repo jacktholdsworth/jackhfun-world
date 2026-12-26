@@ -9,9 +9,9 @@ export class Lighting
         this.game = Game.getInstance()
 
         this.useDayCycles = true
-        this.phi = 0.63
-        this.theta = 0.72
-        this.phiAmplitude = 0.62
+        this.phi = this.game.homeTerrain ? .94 : .63
+        this.theta = this.game.homeTerrain ? .30 : .72
+        this.phiAmplitude = this.game.homeTerrain ? .38 : .62
         this.thetaAmplitude = 1.25
         this.near = 1
         this.spherical = new THREE.Spherical(this.game.view.optimalArea.radius + this.near, this.phi, this.theta)
@@ -86,7 +86,7 @@ export class Lighting
         this.lightBounceMultiplier = uniform(float(1))
 
         this.shadowColor = uniform(this.game.dayCycles.properties.shadowColor.value)
-        this.bounceColor = uniform(color('#82487f'))
+        this.bounceColor = uniform(color(this.game.homeTerrain?'#79905e':'#82487f'))
         this.coreShadowEdgeLow = uniform(float(-0.25))
         this.coreShadowEdgeHigh = uniform(float(1))
 

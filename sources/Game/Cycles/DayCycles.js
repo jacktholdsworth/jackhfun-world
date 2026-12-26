@@ -11,7 +11,7 @@ const originalPresets = {
 
 const homePresets=Object.fromEntries(Object.entries(originalPresets).map(([name,p])=>[name,{...p}]))
 const set=(name,light,shadow,fogA,fogB,intensity,near,far)=>Object.assign(homePresets[name],{lightColor:new THREE.Color(light),shadowColor:new THREE.Color(shadow),fogColorA:new THREE.Color(fogA),fogColorB:new THREE.Color(fogB),lightIntensity:intensity,fogNearRatio:near,fogFarRatio:far})
-set('day','#fff0d8','#7c8b83','#a6c3cb','#d3d6bf',1.16,.72,1.75)
+set('day','#ffe4b8','#72858c','#adcbd0','#e0d9bf',1.26,.9,1.85)
 set('dusk','#ffd0a0','#827c94','#8996ad','#d6a67d',1.10,.45,1.5)
 set('night','#91abc9','#54647c','#24384d','#3d5066',.87,.35,1.45)
 set('dawn','#ffdfbd','#82909a','#9db4c2','#e4c5a7',1.05,.52,1.6)

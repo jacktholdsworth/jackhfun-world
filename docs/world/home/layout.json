@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "status": "proposed",
   "coordinateSystem": {
     "units": "nominal metres",
@@ -59,8 +59,8 @@
     "type": "roadside pull-off"
   },
   "roads": {
-    "width": 4.5,
-    "junctionWidth": 6,
+    "width": 3.2,
+    "junctionWidth": 4.8,
     "targetTurnRadius": 3.5,
     "targetMaxGrade": 0.12,
     "loop": [
@@ -173,6 +173,7 @@
   },
   "notes": [
     "All coordinates are design-local. Survey terrain and compute transform before integrating.",
-    "Reserved exits are not implemented destinations. Connect to verified paths or safe turnarounds."
+    "Reserved exits are not implemented destinations. Connect to verified paths or safe turnarounds.",
+    "Composition pass: narrow lanes, planted garden edges, keep existing vehicle approaches and terrain foundations. Route centre lines unchanged."
   ]
 }

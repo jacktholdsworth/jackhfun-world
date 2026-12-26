@@ -4,6 +4,7 @@ import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { makeRaster, makeGroundRaster, makePositions, terrainHeight, roadDistance } from './HomeTerrainData.js'
 import { fixedBoxes, homePoints, crateSpawns, lanternSpawns, futureLandmarks } from './HomeLayout.js'
+import { woodlandAnchors } from './HomeGardenPlan.js'
 
 export function installHomeTerrain(game){
  const texture=new THREE.DataTexture(makeRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
@@ -36,7 +37,7 @@ export function installHomeTerrain(game){
 }
 
 export function treeReferences(kind){
- const points=[
+ const points=[...woodlandAnchors,
  [-18,-14],[-18,11],[-14,15],[17,12],[17,-13],[-7,-15],[1,-17],[18,1],
  [-25,-22],[-29,-18],[-29,-9],[-29,24],[-18,27],[-10,30],[12,27],[24,20],
  [26,8],[29,-14],[26,-25],[18,-25],[-36,-35],[-40,-28],[-40,30],[-28,36],

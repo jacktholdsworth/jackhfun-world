@@ -32,6 +32,7 @@ import { HomeTerrainWorld, treeReferences } from './HomeTerrain.js'
 import { Foliage } from './Foliage.js'
 import { terrainHeight,roadDistance } from './HomeTerrainData.js'
 import { fixedBoxes } from './HomeLayout.js'
+import { plantingPlan } from './HomeGardenPlan.js'
 
 export class World
 {
@@ -70,19 +71,18 @@ export class World
             this.snow = new Snow()
             if(this.game.homeTerrain)
             {
-                this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, treeReferences(0), '#91aa69', '#d0b76b')
-                this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, treeReferences(1), '#779755', '#a6b46d')
-                this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, treeReferences(2), '#d8878a', '#ebb4a4')
-                // Use the existing foliage shader and sprite art, not new generic primitive bushes.
-                const shrubs=[]
-                const centers=[[-14,-11],[-6,-10],[-14,3],[-11,8],[6,5],[8,-4],[15,12],[-18,-14],[18,-13],[-25,-22]]
-                for(let i=0;i<centers.length;i++)for(let k=0;k<5;k++){
-                    const a=k*2.399+i,r=.36+k*.33,x=centers[i][0]+Math.cos(a)*r,z=centers[i][1]+Math.sin(a)*r
-                    if(roadDistance(x,z)<.8||terrainHeight(x,z)<-.1||fixedBoxes.some(([,cx,cz,,w,,d])=>Math.abs(cx-x)<w/2+.45&&Math.abs(cz-z)<d/2+.45))continue
-                    const o=new THREE.Object3D(),scale=.30+(k%3)*.12
-                    o.position.set(x,terrainHeight(x,z)+scale*.45,z);o.scale.setScalar(scale);shrubs.push(o)
-                }
-                this.homeShrubs=new Foliage(shrubs,uniform(color('#567448')),uniform(color('#91a56a')))
+                this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, treeReferences(0), '#527546', '#91ab65')
+                this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, treeReferences(1), '#3f6643', '#82a365')
+                this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, treeReferences(2), '#798b53', '#c0b779')
+                // Native instanced foliage, arranged as hedges and garden beds.
+                const plan=plantingPlan(roadDistance,terrainHeight,fixedBoxes)
+                const refs=items=>items.map(p=>{
+                    const o=new THREE.Object3D();o.position.set(p.x,terrainHeight(p.x,p.z)+p.size*.47,p.z);o.scale.setScalar(p.size);return o
+                })
+                this.homeShrubs=new Foliage(refs(plan.shrubs.filter(p=>p.style===0)),uniform(color('#355e39')),uniform(color('#789950')))
+                this.homeBorderPlants=new Foliage(refs(plan.shrubs.filter(p=>p.style===1)),uniform(color('#5c7842')),uniform(color('#a0ad68')))
+                this.homeFlowers=['#f3e4bb','#cf9c86','#e2be6d'].map((c,i)=>new Flowers(plan.flowers.filter(p=>p.style===i).map(p=>({...p,y:terrainHeight(p.x,p.z)})),c))
+                this.homePlantingCounts={shrubs:plan.shrubs.length,flowers:plan.flowers.length}
                 this.areas = { landing: new HomeTerrainWorld(this.game) }
                 return
             }
