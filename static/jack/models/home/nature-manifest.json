@@ -1,0 +1,136 @@
+{
+  "author": "Quaternius",
+  "license": "CC0-1.0",
+  "edition": "Standard",
+  "fork": "https://github.com/jacktholdsworth/FreeModels",
+  "commit": "db3df04d1e4714298a09510b26fb6de6645138a2",
+  "texture_cap": 384,
+  "variants": [
+    {
+      "name": "Pine_1",
+      "triangles": 3947,
+      "source_sha256": "adc85a72e6f46f71317ca5f7630876bfb207f687427bc9e37cd97ec4af5f2cbc",
+      "geometry_sha256": "0cc0900d156359cab7028d87cd5d8897fbcb0479ddf1ddf524d5462c11e17af2"
+    },
+    {
+      "name": "Pine_2",
+      "triangles": 3648,
+      "source_sha256": "57bd4732170b6c7e51bcf78fe5adaabf142f95a50378d8d3051d1f20a04d3c2f",
+      "geometry_sha256": "5ba81ed2b131243bf02f5fb18e278083205ce16b0f30c364ccbe9355e7637c60"
+    },
+    {
+      "name": "Pine_3",
+      "triangles": 4964,
+      "source_sha256": "54c72a4d614f053dd4b3d4404076a361de6085ec6a34560e42a76d7e79d89830",
+      "geometry_sha256": "73edd69d7e789b12bfa32ab202c62d74ae98f0bba67975205211bf51906d8c82"
+    },
+    {
+      "name": "Pine_4",
+      "triangles": 3370,
+      "source_sha256": "d8978cfd5a29a22446b9277f1789f44c3f953fb6e29adb625a8f61c3dd032952",
+      "geometry_sha256": "0a04c88f619924d9d4df10281e994da9d8e429c1a19fae2086ed6f1ebd1ba88a"
+    },
+    {
+      "name": "Pine_5",
+      "triangles": 1646,
+      "source_sha256": "bb060ce1420af32dc996241078d36e4c991577397474aa64f4c691362c482cfa",
+      "geometry_sha256": "18982d7f6c430d1a42568d4ef62017398dedb1ddc60dfbab047f8cddea9cf797"
+    },
+    {
+      "name": "CommonTree_1",
+      "triangles": 6265,
+      "source_sha256": "b51cdea6545edb51d102dd6c27caafe62aa75e3c328ac8f9039f4e7bfd690bfa",
+      "geometry_sha256": "9dd689e84e1aa2f5b08db8def591254d582783c73737af54ba0d89b3e549c3ae"
+    },
+    {
+      "name": "CommonTree_3",
+      "triangles": 3505,
+      "source_sha256": "17c6537aa8042bb7255fbb501bf7aeb2b6db87c16766f794f9c37be3ce70c976",
+      "geometry_sha256": "24541f46fd9553e2389aba15575f2697009226e82118ed76868284114fd12b49"
+    },
+    {
+      "name": "Bush_Common",
+      "triangles": 900,
+      "source_sha256": "77811fca92610cb254713d3d49d5029ab6cf13050c3afb61aa942786a7b2ca90",
+      "geometry_sha256": "a5e1a773c8ba78fd9c05a8b342131eba4879302a8fddd2c5186cab9ee1ef4966"
+    },
+    {
+      "name": "Bush_Common_Flowers",
+      "triangles": 1368,
+      "source_sha256": "08768c680e3abeafd25858c9d3f369bcb7eed014661d3b6825a397f2a6a3deea",
+      "geometry_sha256": "15f56a013afe0eecaded0eb97fd8f323305af11e1f0f7bb9b68472ec4cdc20d5"
+    },
+    {
+      "name": "Fern_1",
+      "triangles": 288,
+      "source_sha256": "d41915cffe9dbbde1ae88be381eb9c60f7caa2274511436cc78fe4de627468ab",
+      "geometry_sha256": "5e92b87a27f81a69fe15347a533df3c77d567b48298dceeef43168ccb7c22853"
+    },
+    {
+      "name": "Flower_3_Group",
+      "triangles": 755,
+      "source_sha256": "4df1612371982c543f930d6b213967372e0d459622d7eff7fc2ed1ddbfaa3b6c",
+      "geometry_sha256": "5ab387dd3d6fe181df3af4eeac4df85533e4c27e77545ae39a61e0c2aaaab248"
+    },
+    {
+      "name": "Flower_4_Group",
+      "triangles": 1690,
+      "source_sha256": "69ead56b36b50f06a0cf18380797fce7434302e9b2da7bf68a85014b993c6134",
+      "geometry_sha256": "3ac30b4c9eaa5078a17c061aa29e2e9618cc9eb58cb6d5d2ab0c07fa0b851ae1"
+    },
+    {
+      "name": "Grass_Common_Short",
+      "triangles": 155,
+      "source_sha256": "6957b50622c9e26e7296c1b47ea8653bc0d957e0a547de444e2ed96f0075a21a",
+      "geometry_sha256": "7a0f0f7a9ac39cfa4b303bac03a6594f43e48d873b73553fa06a79e4df1271e9"
+    },
+    {
+      "name": "Grass_Wispy_Tall",
+      "triangles": 622,
+      "source_sha256": "a05e3ac05e43abbdb89c5b61134e367c7d33e285ff8d2a6e0a40180cb335af0b",
+      "geometry_sha256": "a46e091f39958242a96722ea331efa8d7fb055c6e24d21aea6b0ac091a7b1b66"
+    },
+    {
+      "name": "Rock_Medium_1",
+      "triangles": 342,
+      "source_sha256": "5d1ab1fa03218f4a908728ed0eabe6486344a7e4f510b0d3d6f837fd1d011bd8",
+      "geometry_sha256": "ea79527d4c2b3bdb7a28bf589bf0c1fd96d192a4d0738636753911dd58681e99"
+    },
+    {
+      "name": "Rock_Medium_2",
+      "triangles": 244,
+      "source_sha256": "fac2d05a05f2d0d2098de59c09b58f42cc875c9caca4fd4c4bd57f3d36e7b12e",
+      "geometry_sha256": "76b60bf8349f71abdb0ed462b3223d93c2dcabdfb5754bc132e18b021cc6c805"
+    },
+    {
+      "name": "Rock_Medium_3",
+      "triangles": 522,
+      "source_sha256": "9a575b911372cf91693aa3a56aea8137ec2251c2b99fb34a31272ee64503047f",
+      "geometry_sha256": "63f94bce2d3fb3fe25b2d6c843a828b1bec76855dbaac93fcf5d43582309caad"
+    },
+    {
+      "name": "Mushroom_Common",
+      "triangles": 880,
+      "source_sha256": "2088b39d92f2f6331f45e59a048d02814dcd8b22767b024f4d220143bc8339f4",
+      "geometry_sha256": "e4cee9f2570505a172990a2754d52ed5775a4d75857a832fffa1b573e38a4051"
+    },
+    {
+      "name": "Clover_1",
+      "triangles": 379,
+      "source_sha256": "05fe48cdf1f3db879371a6ba0d843fcd407667b7680def5716c9f286efe0306b",
+      "geometry_sha256": "788fabaffc3f8f2825ad88399bd4725d8bc397225d93d00926c3223fdee9516b"
+    },
+    {
+      "name": "Plant_1",
+      "triangles": 120,
+      "source_sha256": "11749feb4c196bc69eaba0c0ad938fab09e3fe33c02e0d0f86b329eacf633b55",
+      "geometry_sha256": "cc36c3e6e3473e13ce93ddb7f5efbfa57db43106f1036a8b8ea00edeedfde322"
+    }
+  ],
+  "source_bytes": 3005968,
+  "unique_textures": 9,
+  "bytes": 904248,
+  "sha256": "3b550fc19ef1a226f448580ffc3963c80e7b766e265a8d89dd79a6727c42cb04",
+  "runtime_model_bytes": 5003628,
+  "triangles": 35610
+}
