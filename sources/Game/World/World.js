@@ -31,7 +31,9 @@ import { Scenery } from './Scenery.js'
 import { HomeTerrainWorld, treeReferences } from './HomeTerrain.js'
 import { Foliage } from './Foliage.js'
 import { terrainHeight,roadDistance } from './HomeTerrainData.js'
-import { fixedBoxes } from './HomeLayout.js'
+import { fixedBoxes, futureLandmarks } from './HomeLayout.js'
+import { landscapePlan } from './HomeWoodlandPlan.js'
+import { installWoodlandDetails } from './HomeWoodlandDetails.js'
 import { plantingPlan } from './HomeGardenPlan.js'
 
 export class World
@@ -83,6 +85,10 @@ export class World
                 this.homeBorderPlants=new Foliage(refs(plan.shrubs.filter(p=>p.style===1)),uniform(color('#5c7842')),uniform(color('#a0ad68')))
                 this.homeFlowers=['#f3e4bb','#cf9c86','#e2be6d'].map((c,i)=>new Flowers(plan.flowers.filter(p=>p.style===i).map(p=>({...p,y:terrainHeight(p.x,p.z)})),c))
                 this.homePlantingCounts={shrubs:plan.shrubs.length,flowers:plan.flowers.length}
+                const landscape=landscapePlan(terrainHeight,roadDistance,fixedBoxes,futureLandmarks)
+                this.homeUndergrowth=new Foliage(refs(landscape.shrubs),uniform(color('#38583a')),uniform(color('#81985a')))
+                this.homeWoodlandDetails=installWoodlandDetails(this.game,landscape)
+                this.homeLandscapeCounts={shrubs:landscape.shrubs.length,stones:landscape.stones.length,reeds:landscape.reeds.length}
                 this.areas = { landing: new HomeTerrainWorld(this.game) }
                 return
             }

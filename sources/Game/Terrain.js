@@ -48,6 +48,13 @@ export class Terrain
             { stop: 0.9, value: '#13375f' },
         ]
 
+        if(this.game.homeTerrain)this.colors=[
+            {stop:.06,value:'#c3b39a'},
+            {stop:.24,value:'#83a79a'},
+            {stop:.52,value:'#527e82'},
+            {stop:.95,value:'#315663'}
+        ]
+
         const update = () =>
         {
             const gradient = context.createLinearGradient(0, 0, 0, height)
@@ -110,7 +117,7 @@ export class Terrain
             // Dirt and water
             const baseColor = texture(this.gradientTexture, vec2(0, terrainData.b.oneMinus()))
 
-            if(this.game.homeTerrain) baseColor.assign(mix(color('#988b6d'),baseColor,terrainData.b.mul(6).clamp(0,1)))
+            if(this.game.homeTerrain) baseColor.assign(mix(color('#988b6d'),baseColor,terrainData.b.mul(4.5).clamp(0,1)))
             // Grass
             baseColor.assign(mix(baseColor, this.grassColorUniform, terrainData.g))
             if(this.game.homeTerrain){

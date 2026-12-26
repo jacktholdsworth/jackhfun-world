@@ -4,6 +4,7 @@ import layout from '../../../docs/world/home/layout.json' with { type: 'json' };
 import {fixedBoxes,lanternSpawns,futureLandmarks} from './HomeLayout.js';
 import {bedStrength} from './HomeGardenPlan.js';
 import {gardenFlags} from './HomeGardenDetailsPlan.js';
+import {woodlandStrength,coastStrength,coastRadius} from './HomeWoodlandPlan.js';
 export const SIZE=192, GRID=128, CELL=1.5, HEIGHT_STEP=3/128;
 export const HEIGHT_OFFSET=64;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -29,7 +30,7 @@ const ellipse=(x,z,cx,cz,sx,sz)=>Math.exp(-(((x-cx)/sx)**2+((z-cz)/sz)**2));
 export function rawHeight(x,z){
  // A continuous dry island, asymmetric coast, four sculpted uplands.
  const angle=Math.atan2(z,x);
- const radius=76+5*Math.sin(3*angle+.7)+3*Math.cos(5*angle);
+ const radius=coastRadius(angle);
  const rr=Math.hypot(x,z);
  const shore=-1.5*smooth(radius-6,radius+7,rr);
  const relief=3.4*ellipse(x,z,-33,-31,20,19)+2.6*ellipse(x,z,40,-35,22,16)
@@ -68,7 +69,7 @@ export function groundMasks(x,z){
  let lane=Infinity;
  for(const route of routes)for(let i=1;i<route.points.length;i++)lane=Math.min(lane,segmentDistance(x,z,route.points[i-1],route.points[i]));
  const rut=(1-smooth(.12,.38,Math.abs(lane-.73)))*road*(1-stone);
- const soil=bedStrength(x,z)*(1-road)*(1-stone)*(1-path)*dry;
+ const soil=Math.max(bedStrength(x,z),woodlandStrength(x,z)*.78)*(1-road)*(1-stone)*(1-path)*dry;
  const encoded=soil>.012?.5+.5*soil:rut*.49;
  return [road,stone,path,encoded].map(v=>Math.round(clamp(v,0,1)*255));
 }
@@ -91,6 +92,8 @@ export function terrainChannels(x,z){
  grass*=smooth(0,.65,rectDistance(x,z,-8,-.7,4.2,2.25));
  const surface=groundMasks(x,z);grass*=1-Math.max(surface[1],surface[2])/255;
  grass*=1-bedStrength(x,z)*.84;
+ grass*=1-woodlandStrength(x,z)*.68;
+ grass*=1-coastStrength(x,z)*.94;
  // R: slab strength, G: grass, B: water depth, A: signed terrain elevation.
  return [Math.round((1-smooth(-.22,.42,d+edge)) * 42),Math.round(grass*255),Math.round(clamp(-h/1.5,0,1)*255),heightByte(h)];
 }
