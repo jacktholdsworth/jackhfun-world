@@ -12,8 +12,20 @@ sheet=Image.new('RGB',(960,340*len(assets)), '#e8e3d7')
 draw=ImageDraw.Draw(sheet)
 for i,(slug,role) in enumerate(assets):
     files=json.loads(fetch('https://api.polyhaven.com/files/'+slug))
-    variants=files['diff']['1k']
-    rec=variants.get('jpg') or variants.get('png')
+    print('GROUND_API_KEYS',slug,list(files))
+    # Poly Haven file keys are not uniform across legacy and newer assets.
+    # Select only diffuse/albedo colour maps; never pick normal/roughness data.
+    def flatten(obj):
+        if isinstance(obj,dict):
+            if isinstance(obj.get('url'),str):yield obj
+            for v in obj.values():yield from flatten(v)
+    all_files=list(flatten(files))
+    import re
+    choices=[v for v in all_files if re.search(r'(?:diff|diffuse|albedo|basecolor|base_color)[_.-]',v['url'],re.I) and re.search(r'1k\.(?:jpg|jpeg|png)(?:\?|$)',v['url'],re.I)]
+    if not choices:
+        print('GROUND_API_AVAILABLE',slug,[v['url'] for v in all_files][:35])
+        raise ValueError('No 1K colour map for '+slug)
+    rec=sorted(choices,key=lambda v: (not v['url'].lower().endswith('.jpg'),v.get('size',0)))[0]
     assert rec and rec['url'].startswith('https://'),slug
     source=fetch(rec['url'])
     if rec.get('md5'):assert hashlib.md5(source).hexdigest()==rec['md5'],slug
