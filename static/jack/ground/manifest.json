@@ -1,0 +1,29 @@
+[
+  {
+    "asset": "gravel_road",
+    "role": "Worn driveway",
+    "license": "CC0-1.0",
+    "page": "https://polyhaven.com/a/gravel_road",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/gravel_road/gravel_road_diff_1k.jpg",
+    "sha256": "bccbb077a825bdd0eb6f607939578a6ee549822824278fb3a828f6eed3d05d45",
+    "runtime_bytes": 21568
+  },
+  {
+    "asset": "grass_path_2",
+    "role": "Soft track",
+    "license": "CC0-1.0",
+    "page": "https://polyhaven.com/a/grass_path_2",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grass_path_2/grass_path_2_diff_1k.jpg",
+    "sha256": "7f30b163739435c11f500f3818c7bb4922bab5f2734cc9ba6dd36817f0c9a8ab",
+    "runtime_bytes": 65380
+  },
+  {
+    "asset": "grey_stone_path",
+    "role": "Garden paving",
+    "license": "CC0-1.0",
+    "page": "https://polyhaven.com/a/grey_stone_path",
+    "download": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/grey_stone_path/grey_stone_path_diff_1k.jpg",
+    "sha256": "9b98572f768a5ca2a050f060807c737e640da303eb1700383bf4d549def2835c",
+    "runtime_bytes": 37286
+  }
+]
