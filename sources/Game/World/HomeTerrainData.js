@@ -3,6 +3,7 @@
 import layout from '../../../docs/world/home/layout.json' with { type: 'json' };
 import {fixedBoxes,lanternSpawns,futureLandmarks} from './HomeLayout.js';
 import {bedStrength} from './HomeGardenPlan.js';
+import {gardenFlags} from './HomeGardenDetailsPlan.js';
 export const SIZE=192, GRID=128, CELL=1.5, HEIGHT_STEP=3/128;
 export const HEIGHT_OFFSET=64;
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
@@ -62,7 +63,7 @@ export function groundMasks(x,z){
  // Workshop apron, cottage threshold and the small reading garden.
  const court=Math.min(rectDistance(x,z,-8.9,-1.6,4.4,2.95),rectDistance(x,z,-10,-3.12,3.25,1.2),rectDistance(x,z,-6.6,4,2.0,2.8));
  const stone=(1-smooth(.04,.36,court+edge*.4))*(1-road)*dry;
- const trail=Math.min(segmentDistance(x,z,[-8.8,-.65],[-8.8,1.7]),segmentDistance(x,z,[-8.8,1.7],[-6.5,3.1]),segmentDistance(x,z,[-8.8,-.65],[-5.9,-2.0]));
+ const trail=Math.min(...gardenFlags.slice(1).map((b,i)=>segmentDistance(x,z,gardenFlags[i],b)),segmentDistance(x,z,[-8.8,-.65],[-5.9,-2.0]));
  const path=(1-smooth(.34,.67,trail+edge*.3))*(1-road)*(1-stone)*dry;
  let lane=Infinity;
  for(const route of routes)for(let i=1;i<route.points.length;i++)lane=Math.min(lane,segmentDistance(x,z,route.points[i-1],route.points[i]));
