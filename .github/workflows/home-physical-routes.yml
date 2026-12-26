@@ -1,0 +1,21 @@
+name: Home physical route QA
+on:
+  push:
+    branches: [qa/home-physical-routes]
+permissions:
+  contents: read
+jobs:
+  drive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/home-route-preview.log 2>&1 &
+          node scripts/home-route-qa.mjs
