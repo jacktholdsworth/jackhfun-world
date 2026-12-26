@@ -1,0 +1,65 @@
+name: Promote approved Mignon asset to preview branch
+on:
+  push:
+    branches: [world/home-assets]
+    paths: ['.github/workflows/home-asset-import.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: mignon-licensed-review
+          run-id: 51866939612
+          github-token: ${{ github.token }}
+          path: /tmp/review
+      - run: |
+          python - <<'PY'
+          import pathlib,hashlib,struct,json
+          p=pathlib.Path('/tmp/review')
+          assert hashlib.sha256((p/'original.glb').read_bytes()).hexdigest()=='e815f62aa3aeb4787505635dc526d8b2b62a512a64b26165c59afa40468e89f3'
+          b=(p/'mignon-candidate.glb').read_bytes()
+          assert b[:4]==b'glTF' and len(b)==struct.unpack_from('<I',b,8)[0]
+          n=struct.unpack_from('<I',b,12)[0]; j=json.loads(b[20:20+n])
+          triangles=sum(j['accessors'][pr['indices']]['count']//3 for m in j['meshes'] for pr in m['primitives'])
+          assert 10000<triangles<30000 and len(b)<5*1024*1024 and len(j.get('images',[]))>=1
+          assert any('baseColorTexture' in m.get('pbrMetallicRoughness',{}) for m in j['materials'])
+          meta={'source':'https://mint.gg/free-3d-models/pomeranian-dog','license':'CC0-1.0','source_sha256':hashlib.sha256((p/'original.glb').read_bytes()).hexdigest(),'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b),'triangles':triangles,'images':len(j['images']),'animations':len(j.get('animations',[])),'approved_review_run':51866939612}
+          (p/'mignon-manifest.json').write_text(json.dumps(meta,indent=2)+'\n')
+          print('MIGNON_METRICS',json.dumps(meta))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: validated-mignon
+          path: |
+            /tmp/review/mignon-candidate.glb
+            /tmp/review/mignon-manifest.json
+            /tmp/review/review.jpg
+  publish:
+    needs: validate
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: world/home-assets
+      - uses: actions/download-artifact@v4
+        with:
+          name: validated-mignon
+          path: /tmp/review
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          mkdir -p static/jack/models/home
+          cp /tmp/review/mignon-candidate.glb static/jack/models/home/mignon-mint.glb
+          cp /tmp/review/mignon-manifest.json static/jack/models/home/mignon-manifest.json
+          git add static/jack/models/home/mignon-mint.glb static/jack/models/home/mignon-manifest.json
+          git diff --cached --quiet && exit 0
+          git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Import exact approved CC0 Mint model"
+          git push origin HEAD:refs/heads/world/home-assets
