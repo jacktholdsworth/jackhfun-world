@@ -76,19 +76,38 @@ export class HomeTerrainWorld{
   const sprite=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.085),this.spriteMaterial(g.resources.homeJackIdle))
   sprite.position.z=.046;portrait.add(frame,sprite);portrait.position.set(-9.2,1.6,6.12);g.scene.add(portrait)
   this.portrait=portrait;this.sprite=sprite;this.spriteIdle=sprite.material;this.spriteWave=this.spriteMaterial(g.resources.homeJackWave)
-  this.dog=modelFor('Mignon');this.dog.name='Mignon';this.dog.scale.setScalar(.78)
-  this.dog.position.set(-8.15,0,-.55);g.scene.add(this.dog)
-  const tail=this.dog.getObjectByName('MignonTail')
+  // Preserve the approved imported geometry and painted albedo. The original
+  // engine shader supplies the same shadows, fog and reveal as the rest of Home.
+  this.dog=new THREE.Group();this.dog.name='Mignon — Mint CC0'
+  const dogAsset=g.resources.homeMignon.scene.clone(true)
+  const dogMats=new Map()
+  let texturedMeshes=0
+  dogAsset.traverse(o=>{
+   if(!o.isMesh)return
+   const material=m=>{
+    if(!m.map)throw Error('Approved Mignon missing base colour texture')
+    if(!dogMats.has(m)){
+     const base=texture(m.map,uv()).rgb.mul(color(m.color))
+     dogMats.set(m,new MeshDefaultMaterial({colorNode:base,hasWater:false,side:m.side}))
+    }
+    return dogMats.get(m)
+   }
+   o.material=Array.isArray(o.material)?o.material.map(material):material(o.material)
+   o.castShadow=true;o.receiveShadow=true;texturedMeshes++
+  })
+  if(!texturedMeshes)throw Error('Approved Mignon has no meshes')
+  // The reviewed asset has no skeletal animation. Keep paws planted rather
+  // than sliding the whole dog. Scale slightly for legibility at game zoom.
+  dogAsset.scale.setScalar(1.35);this.dog.add(dogAsset)
+  this.dog.position.set(-6.85,terrainHeight(-6.85,-.2),-.2)
+  this.dog.rotation.y=.38;g.scene.add(this.dog)
+  this.dog.userData.source='mint-cc0';this.dog.userData.texturedMeshes=texturedMeshes
+  document.documentElement.dataset.jackMignon='mint-cc0'
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
-  let t=0,hello=0,wasNear=false
+  let hello=0,wasNear=false
   g.ticker.events.on('tick',()=>{
    if(reduced.matches){this.sprite.material=this.spriteIdle;return}
    if(g.reveal.step<2)return
-   t+=g.ticker.delta
-   const a=t*.35,x=-8.15+.55*Math.cos(a),z=-.55+.25*Math.sin(a)
-   this.dog.position.set(x,terrainHeight(x,z)+.012*Math.sin(t*9),z)
-   this.dog.rotation.y=-Math.atan2(.25*Math.cos(a),-.55*Math.sin(a))
-   if(tail)tail.rotation.y=.27*Math.sin(t*8)
    const near=Math.hypot(g.player.position.x+9.2,g.player.position.z-6.12)<7
    if(near&&!wasNear)hello=1
    wasNear=near;hello=Math.max(0,hello-g.ticker.delta)

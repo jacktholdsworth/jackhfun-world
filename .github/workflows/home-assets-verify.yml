@@ -1,0 +1,75 @@
+name: Licensed Home asset visual gate
+on:
+  push:
+    branches: [world/home-assets]
+    paths: ['sources/**','tests/home-layout.test.mjs','.github/workflows/home-assets-verify.yml','tests/mignon-asset.test.mjs','tests/home-polish.test.mjs']
+permissions:
+  contents: read
+concurrency:
+  group: home-assets-verify
+  cancel-in-progress: true
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --test tests/home-terrain.test.mjs tests/home-layout.test.mjs tests/home-polish.test.mjs tests/mignon-asset.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/home-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const p=await browser.newPage({viewport:{width:1200,height:760}});
+          const errors=[];p.on('pageerror',e=>{errors.push(String(e));console.log('HOME_ERROR',String(e))});
+          async function capture(name){const b=await p.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:80});let s=b.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('HOME_RUNTIME_'+name,String(i/6000).padStart(3,'0'),s.slice(i,i+6000))}
+          try{
+            await p.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip');
+            await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});
+            const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,home:document.documentElement.dataset.jackHomeArchitecture,pos:window.game?.player?.position?.toArray(),colliders:window.game?.world?.areas?.landing?.architecture?.physical?.colliders?.length,crates:window.game?.world?.areas?.landing?.crates?.length,details:document.documentElement.dataset.jackHomeDetails,lanterns:window.game?.world?.areas?.landing?.lanterns?.length,landmarks:window.game?.world?.areas?.landing?.landmarks?.length,mignon:document.documentElement.dataset.jackMignon,mignonMeshes:window.game?.world?.areas?.landing?.dog?.userData?.texturedMeshes}));
+            console.log('HOME_STATE',JSON.stringify(state));await capture('SPAWN');
+            if(state.state!=='ready'||state.home!=='ready'||state.colliders<20||state.crates!==3||state.details!=='ready'||state.lanterns!==4||state.landmarks!==2||state.mignon!=='mint-cc0'||state.mignonMeshes<1)throw Error('Home model or collisions missing');
+            await p.keyboard.down('ArrowUp');await p.waitForTimeout(2500);await p.keyboard.up('ArrowUp');
+            const pos=await p.evaluate(()=>window.game.player.position.toArray());console.log('HOME_DRIVE',JSON.stringify(pos));
+            if(Math.hypot(pos[0]-state.pos[0],pos[2]-state.pos[2])<.4)throw Error('Vehicle did not move');
+            await p.evaluate(()=>{const g=window.game;g.physicalVehicle.moveTo({x:-4.75,y:1,z:4},Math.PI);g.view.focusPoint.isTracking=true});
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.games,{},{timeout:20000});
+            await p.waitForTimeout(1000);await capture('WORKSHOP');
+            await p.evaluate(()=>window.game.world.areas.landing.points.games.interact());
+            await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-games'&&window.game.modals.state===1,{},{timeout:20000});
+            for(const slug of ['few-shot','same-same','flock-off'])if(!await p.locator('[data-name="jack-home-games"] a[href="https://jackh.fun/games/'+slug+'"]').isVisible())throw Error('Missing game link '+slug);
+            await capture('GAMES');await p.getByRole('button',{name:'Close games',exact:true}).click();
+            await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI));
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.writing,{},{timeout:20000});
+            await p.evaluate(()=>window.game.world.areas.landing.points.writing.interact());
+            await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-writing'&&window.game.modals.state===1,{},{timeout:20000});
+            if(!await p.locator('[data-name="jack-home-writing"] a[href="https://jackh.fun/blog"]').isVisible())throw Error('Writing link missing');
+            await p.keyboard.press('Escape');await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            if(errors.length)throw Error(errors.join('; '));
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-6,y:1,z:0},Math.PI));await p.waitForTimeout(2000);await capture('GARDEN');
+            // Inspect actual dog in world coordinates, with the same shader and daylight.
+            const dogPosition=await p.evaluate(()=>window.game.world.areas.landing.dog.position.toArray());console.log('MIGNON_WORLD_POSITION',JSON.stringify(dogPosition));
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:30,y:1,z:-7},0));await p.waitForTimeout(2000);await capture('INDUSTRY');
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:14,y:1,z:-32},Math.PI/2));await p.waitForTimeout(2000);await capture('FRONTIER');
+            await p.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe&light=night#skip');
+            await p.waitForFunction(()=>document.documentElement.dataset.jackWorldState==='ready',{},{timeout:120000});await capture('NIGHT');
+            if(errors.length)throw Error(errors.join('; '));
+            console.log('HOME_RUNTIME_PASS');
+          }finally{await browser.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: licensed-home-screenshots
+          path: screenshots/
+          retention-days: 14
