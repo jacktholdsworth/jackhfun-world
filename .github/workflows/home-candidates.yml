@@ -1,0 +1,53 @@
+name: Compare licensed Home candidates
+on:
+  push:
+    branches: [art/home-candidates]
+    paths: ['art/home/review_candidates.py','.github/workflows/home-candidates.yml']
+permissions:
+  contents: read
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: |
+          set -euo pipefail
+          mkdir -p art/home/candidates
+          for slug in english-stone-cottage village-house wooden-workbench weathered-metal-watering-can; do
+            curl -fL --retry 1 --max-time 40 "https://mint.gg/free-3d-models/download/$slug.glb" -o "art/home/candidates/$slug.glb" || { echo "Candidate unavailable: $slug"; rm -f "art/home/candidates/$slug.glb"; }
+          done
+          python - <<'PY'
+          import pathlib,struct
+          p=pathlib.Path('art/home/candidates')
+          for f in p.glob('*.glb'):
+              b=f.read_bytes()
+              if b[:4]!=b'glTF' or len(b)!=struct.unpack_from('<I',b,8)[0]:
+                  print('Rejected non-GLB',f.name);f.unlink()
+          assert list(p.glob('*.glb')), 'No usable candidates'
+          PY
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/review_candidates.py
+      - run: |
+          python - <<'PY'
+          from pathlib import Path
+          from PIL import Image,ImageDraw
+          import json,base64
+          p=Path('art/home/candidates');m=json.loads((p/'manifest.json').read_text())
+          sheet=Image.new('RGB',(800,350*len(m)),'#e8e5dd');d=ImageDraw.Draw(sheet)
+          for i,a in enumerate(m):
+              for j in range(2):
+                  im=Image.open(p/f"{a['name']}-{j}.png").convert('RGB');im.thumbnail((400,320));sheet.paste(im,(400*j+(400-im.width)//2,350*i))
+              d.text((10,350*i+325),f"{a['name']}  /  {a['triangles']:,} triangles",fill='#363631')
+          sheet.save(p/'candidate-review.jpg',quality=85)
+          s=base64.b64encode((p/'candidate-review.jpg').read_bytes()).decode()
+          for i in range(0,len(s),6000):print('CANDIDATE_REVIEW',str(i//6000).zfill(4),s[i:i+6000])
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: licensed-home-candidates
+          path: art/home/candidates/
+          retention-days: 14
