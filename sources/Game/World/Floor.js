@@ -69,13 +69,16 @@ export class Floor
                 const gravel=detail.r,track=detail.g,paving=detail.b
                 // Neutral detail maps preserve the hand-picked palette. Strong enough
                 // to survive the overhead camera and mipmaps, but not photorealistic.
-                const roadColor=mix(color('#887762'),baseColor,.35)
+                const roadColor=mix(color('#9d876d'),baseColor,.24)
                     .mul(gravel.sub(.5).mul(1.35).add(1))
                     .mul(track.sub(.5).mul(2.15).add(1))
-                    .mul(masks.a.mul(.18).oneMinus())
-                const pathColor=color('#9b906c').mul(track.sub(.5).mul(2.25).add(1))
-                const stoneColor=color('#99988b').mul(paving.sub(.5).mul(2.7).add(1))
-                return mix(mix(mix(baseColor,roadColor,masks.r),pathColor,masks.b),stoneColor,masks.g)
+                    .mul(masks.a.mul(2).min(1).mul(.17).oneMinus())
+                const pathColor=color('#8b8066').mul(track.sub(.5).mul(2.1).add(1))
+                const stoneColor=color('#818984').mul(paving.sub(.5).mul(3.2).add(1))
+                const soil=masks.a.sub(.5).mul(2).clamp(0,1)
+                const soilColor=color('#65503c').mul(gravel.sub(.5).mul(1.8).add(1))
+                const ground=mix(baseColor,soilColor,soil)
+                return mix(mix(mix(ground,roadColor,masks.r),pathColor,masks.b),stoneColor,masks.g)
             }
             return mix(baseColor, slabColor, slab)
         })()
@@ -84,7 +87,7 @@ export class Floor
         const material = new MeshDefaultMaterial({
             colorNode: colorNode,
             normalNode: vec3(0, 1, 0),
-            shadowNode: terrainData.g,
+            shadowNode: this.game.homeTerrain ? terrainData.g.mul(.66) : terrainData.g,
             hasWater: false,
             hasLightBounce: false,
             wireframe: false

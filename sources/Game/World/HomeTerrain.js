@@ -6,6 +6,7 @@ import { makeRaster, makeGroundRaster, makePositions, terrainHeight, roadDistanc
 import { fixedBoxes, homePoints, crateSpawns, lanternSpawns, futureLandmarks } from './HomeLayout.js'
 import { woodlandAnchors } from './HomeGardenPlan.js'
 import { homeNightStrength } from './HomeLighting.js'
+import { makeCottageWindowMask } from './HomeCottageWindows.js'
 
 export function installHomeTerrain(game){
  const texture=new THREE.DataTexture(makeRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
@@ -102,7 +103,23 @@ export class HomeTerrainWorld{
     const mat=m=>{
      if(!materials.has(m)){
       const base=m.map?texture(m.map,uv()).rgb.mul(color(m.color)):color(m.color)
-      materials.set(m,new MeshDefaultMaterial({colorNode:base,hasWater:false,side:m.side}))
+      let emission={}
+      if(resource==='homeCottage'&&m.map){
+       // The windows are painted into a shared albedo atlas. Generate a tiny
+       // local mask for the five reviewed UV islands instead of overlaying fake
+       // rectangles or illuminating the entire cottage texture.
+       const image=m.map.image,canvas=document.createElement('canvas')
+       canvas.width=image.width;canvas.height=image.height
+       const ctx=canvas.getContext('2d',{willReadFrequently:true})
+       ctx.drawImage(image,0,0)
+       const result=makeCottageWindowMask(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height)
+       const mask=new THREE.DataTexture(result.data,canvas.width,canvas.height,THREE.RGBAFormat,THREE.UnsignedByteType)
+       mask.colorSpace=THREE.NoColorSpace;mask.flipY=m.map.flipY
+       mask.minFilter=THREE.LinearMipmapLinearFilter;mask.magFilter=THREE.LinearFilter;mask.generateMipmaps=true;mask.needsUpdate=true
+       emission={emissionColorNode:color('#ffd59c'),emissionStrengthNode:texture(mask,uv()).r.mul(this.nightGlow).mul(.88)}
+       this.cottagePanePixels=result.count;this.nightMaterials++
+      }
+      materials.set(m,new MeshDefaultMaterial({colorNode:base,hasWater:false,side:m.side,...emission}))
      }
      return materials.get(m)
     }
@@ -195,7 +212,7 @@ export class HomeTerrainWorld{
    transparent:true,depthWrite:false,alphaTest:.002,hasWater:false,hasCoreShadows:false,hasDropShadows:false,hasLightBounce:false
   })
   this.lightPools=[]
-  for(const [x,z,y,r] of [...lanternSpawns.map(([x,z])=>[x,z,terrainHeight(x,z)+.042,1.8]),[-9.55,4,.249,1.65]]){
+  for(const [x,z,y,r] of [...lanternSpawns.map(([x,z])=>[x,z,terrainHeight(x,z)+.042,1.8]),[-9.55,4,.249,1.65],[-11.1,-3.45,.043,1.35],[-8.65,-3.45,.043,1.35]]){
    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(r*2,r*2),material)
    mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);mesh.renderOrder=2;g.scene.add(mesh);this.lightPools.push(mesh)
   }

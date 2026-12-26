@@ -82,7 +82,7 @@ export class Terrain
 
     setNodes()
     {
-        this.grassColorUniform = uniform(color(this.game.homeTerrain ? '#81975b' : '#b8b62e'))
+        this.grassColorUniform = uniform(color(this.game.homeTerrain ? '#789358' : '#b8b62e'))
         this.tracksDelta = uniform(vec2(0))
 
         const worldPositionToUvNode = Fn(([position]) =>
@@ -118,7 +118,7 @@ export class Terrain
                 const fine=texture(this.game.noises.hash,positionWorld.xz.mul(.44)).r
                 const road=terrainData.r.mul(255/42).clamp(0,1)
                 const gravel=mix(color('#a18b70'),color('#c9b797'),broad.mul(.72).add(fine.mul(.28)))
-                const meadow=mix(color('#597845'),color('#92a56a'),broad)
+                const meadow=mix(color('#527345'),color('#91a96d'),broad.mul(.82).add(fine.mul(.18)))
                 baseColor.assign(mix(baseColor,meadow,terrainData.g.mul(.86)))
                 baseColor.assign(mix(baseColor,gravel,road))
             }

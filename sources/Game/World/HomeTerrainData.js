@@ -51,7 +51,8 @@ export function terrainHeight(x,z){
 }
 function rectDistance(x,z,cx,cz,w,d){return Math.hypot(Math.max(Math.abs(x-cx)-w/2,0),Math.max(Math.abs(z-cz)-d/2,0))}
 // A separately sampled material map: surface only, never modifies the physics grid.
-// R = driveway, G = garden stone, B = worn footpath, A = wheel wear.
+// R = driveway, G = garden stone, B = worn footpath.
+// A = 0..127 wheel wear, 128..255 planted soil (mutually exclusive).
 // Mask priorities are explicit so that the courtyard cannot bleed into the driving lane.
 export function groundMasks(x,z){
  const h=terrainHeight(x,z),d=roadDistance(x,z);
@@ -59,14 +60,16 @@ export function groundMasks(x,z){
  const dry=smooth(-.25,-.04,h);
  const road=(1-smooth(-.26,.40,d+edge))*dry;
  // Workshop apron, cottage threshold and the small reading garden.
- const court=Math.min(rectDistance(x,z,-8.5,-1.75,3.45,2.8),rectDistance(x,z,-10,-3.12,2.7,1.1),rectDistance(x,z,-6.6,4,2.0,2.8));
+ const court=Math.min(rectDistance(x,z,-8.9,-1.6,4.4,2.95),rectDistance(x,z,-10,-3.12,3.25,1.2),rectDistance(x,z,-6.6,4,2.0,2.8));
  const stone=(1-smooth(.04,.36,court+edge*.4))*(1-road)*dry;
  const trail=Math.min(segmentDistance(x,z,[-8.8,-.65],[-8.8,1.7]),segmentDistance(x,z,[-8.8,1.7],[-6.5,3.1]),segmentDistance(x,z,[-8.8,-.65],[-5.9,-2.0]));
  const path=(1-smooth(.34,.67,trail+edge*.3))*(1-road)*(1-stone)*dry;
  let lane=Infinity;
  for(const route of routes)for(let i=1;i<route.points.length;i++)lane=Math.min(lane,segmentDistance(x,z,route.points[i-1],route.points[i]));
  const rut=(1-smooth(.12,.38,Math.abs(lane-.73)))*road*(1-stone);
- return [road,stone,path,rut].map(v=>Math.round(clamp(v,0,1)*255));
+ const soil=bedStrength(x,z)*(1-road)*(1-stone)*(1-path)*dry;
+ const encoded=soil>.012?.5+.5*soil:rut*.49;
+ return [road,stone,path,encoded].map(v=>Math.round(clamp(v,0,1)*255));
 }
 export function makeGroundRaster(n=512){
  const data=new Uint8Array(n*n*4);
@@ -76,7 +79,7 @@ export function makeGroundRaster(n=512){
 export function terrainChannels(x,z){
  const h=terrainHeight(x,z),d=roadDistance(x,z);
  const edge=.17*Math.sin(x*1.73+z*.62)+.11*Math.sin(z*2.14-x*.41);
- const patches=.78+.22*Math.sin(x*.42+z*.21)*Math.cos(z*.52-x*.16);
+ const patches=.73+.27*Math.sin(x*.42+z*.21)*Math.cos(z*.52-x*.16);
  let grass=smooth(-.18,.50,d+edge)*smooth(-.36,-.06,h)*patches;
  for(const b of layout.buildings)grass*=smooth(0,.7,rectDistance(x,z,b.x,b.z,b.id==='cottage'?7.2:b.width+.5,b.id==='cottage'?5.7:b.depth+.5));
  grass*=smooth(0,.5,rectDistance(x,z,5,3,5.2,1.2));

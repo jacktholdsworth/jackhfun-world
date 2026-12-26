@@ -37,8 +37,9 @@ export class Grass
             this.surfaceOverflow = Math.max(0, this.surface - this.surfaceIdeal) / this.surfaceIdeal
             
             this.sizeUniform.value = this.size
-            this.bladeWidth.value = 0.1 * (1 + this.surfaceOverflow * 0.4)
-            this.bladeHeight.value = (this.game.homeTerrain ? .34 : .6) * (1 + this.surfaceOverflow * 0.4)
+            if(this.game.homeTerrain)this.fragmentSize=this.size/this.subdivisions
+            this.bladeWidth.value = (this.game.homeTerrain ? .068 : .1) * (1 + this.surfaceOverflow * 0.4)
+            this.bladeHeight.value = (this.game.homeTerrain ? .28 : .6) * (1 + this.surfaceOverflow * 0.4)
 
             this.geometry.dispose()
             this.setGeometry()
@@ -48,6 +49,9 @@ export class Grass
 
     setGeometry()
     {
+        // Reproducible Home grass: stable composition across screenshot reviews.
+        let seed=91371
+        const random=this.game.homeTerrain?()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}:Math.random
         const position = new Float32Array(this.count * 3 * 2)
         const heightRandomness = new Float32Array(this.count * 3)
 
@@ -64,8 +68,8 @@ export class Grass
                 const i6 = i * 6
 
                 // Center of the blade
-                const positionX = fragmentX + (Math.random() - 0.5) * this.fragmentSize
-                const positionZ = fragmentZ + (Math.random() - 0.5) * this.fragmentSize
+                const positionX = fragmentX + (random() - 0.5) * this.fragmentSize
+                const positionZ = fragmentZ + (random() - 0.5) * this.fragmentSize
 
                 position[i6    ] = positionX
                 position[i6 + 1] = positionZ
@@ -77,9 +81,9 @@ export class Grass
                 position[i6 + 5] = positionZ
 
                 // Randomness
-                heightRandomness[i3    ] = Math.random()
-                heightRandomness[i3 + 1] = Math.random()
-                heightRandomness[i3 + 2] = Math.random()
+                heightRandomness[i3    ] = random()
+                heightRandomness[i3 + 1] = random()
+                heightRandomness[i3 + 2] = random()
             }
         }
         
@@ -99,8 +103,8 @@ export class Grass
         const wind = varying(vec2())
         const bladePosition = varying(vec2())
 
-        this.bladeWidth = uniform(0.1 * (1 + this.surfaceOverflow * 0.5))
-        this.bladeHeight = uniform((this.game.homeTerrain ? .34 : .6) * (1 + this.surfaceOverflow * 0.5))
+        this.bladeWidth = uniform((this.game.homeTerrain ? .068 : .1) * (1 + this.surfaceOverflow * 0.5))
+        this.bladeHeight = uniform((this.game.homeTerrain ? .28 : .6) * (1 + this.surfaceOverflow * 0.5))
         this.bladeHeightRandomness = uniform(this.game.homeTerrain ? .82 : .6)
         this.sizeUniform = uniform(this.size)
 
@@ -126,10 +130,10 @@ export class Grass
         const hidden = step(terrainData.g.sub(0.4), hiddenThreshold)
 
         // Instance
-        const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass)
+        const tipnessShadowMix = tipness.oneMinus().mul(terrainDataGrass).mul(this.game.homeTerrain ? .64 : 1)
 
         this.material = new MeshDefaultMaterial({
-            colorNode: this.game.terrain.colorNode(terrainData),
+            colorNode: this.game.homeTerrain ? mix(this.game.terrain.colorNode(terrainData),color('#a1b77a'),tipness.mul(.13)) : this.game.terrain.colorNode(terrainData),
             normalNode: vec3(0, 1, 0),
             hasWater: false,
             hasLightBounce: false,
@@ -152,9 +156,11 @@ export class Grass
 
             // Height
             const heightVariation = texture(this.game.noises.perlin, bladePosition.mul(0.0321)).r.add(0.5)
+            const gardenHeight=this.game.homeTerrain?mix(.58,1.12,bladePosition.sub(vec2(-9,-3)).length().smoothstep(5,17)):float(1)
             const height = this.bladeHeight
                 .mul(this.bladeHeightRandomness.mul(attribute('heightRandomness')).add(this.bladeHeightRandomness.oneMinus()))
                 .mul(heightVariation)
+                .mul(gardenHeight)
                 .mul(terrainDataGrass)
 
             // Shape
