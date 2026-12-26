@@ -28,3 +28,6 @@ html[data-jack-terrain="original-home"] :is(.menu-trigger,.map-trigger):focus-vi
 #jack-home-start{position:fixed;z-index:5100;left:50%;bottom:max(28px,env(safe-area-inset-bottom));transform:translateX(-50%);min-height:48px;padding:12px 28px;background:#f2e5c9;color:#263e32;border:1px solid #fff1d4;border-radius:7px;box-shadow:0 5px 20px #15261c66;font:600 16px/1.2 system-ui,sans-serif;white-space:nowrap;touch-action:manipulation}
 #jack-home-start[hidden]{display:none}
 #jack-home-start:hover{background:#fff2d9}#jack-home-start:focus-visible{outline:3px solid #fff2d9;outline-offset:4px}
+
+/* Hide development switches from Home even before its scene initialises. */
+html[data-jack-terrain="original-home"] #jack-escape :is(#jack-compat,#jack-terrain-switch){display:none!important}

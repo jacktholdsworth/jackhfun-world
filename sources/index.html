@@ -911,5 +911,5 @@
     </div>
 
     <script type="module" src="./index.js"></script>
-<script>if(new URLSearchParams(location.search).get('world')==='home-terrain'){const p=document.getElementById('jack-terrain-switch');if(p){p.href='?';p.textContent='Original world'};document.querySelectorAll('a[href="?graphics=safe#skip"]').forEach(a=>a.href='?world=home-terrain&graphics=safe#skip')}</script></body>
+<script>if(new URLSearchParams(location.search).get('world')==='home-terrain'){document.getElementById('jack-terrain-switch')?.remove();document.getElementById('jack-compat')?.remove();document.querySelectorAll('a[href="?graphics=safe#skip"]').forEach(a=>a.href='?world=home-terrain&graphics=safe#skip')}</script></body>
 </html>
