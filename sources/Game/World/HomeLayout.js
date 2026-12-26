@@ -27,7 +27,8 @@ export const fixedBoxes=[
 export const homePoints=[
  {id:'games',x:-4.75,z:4,label:'Play games',modal:'jack-home-games'},
  {id:'writing',x:-3.5,z:-3,label:'Read & write',modal:'jack-home-writing'},
- {id:'map',x:8,z:.5,label:'World map',modal:'map'}
+ {id:'map',x:8,z:.5,label:'World map',modal:'map'},
+ {id:'about',x:4.4,z:4.7,label:'About Jack',modal:'jack-home-about'}
 ];
 export const crateSpawns=[[10.0,1,.33],[10.72,1,.33],[10.36,1,.96]];
 

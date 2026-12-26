@@ -19,11 +19,14 @@ jobs:
       - run: |
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           npm install --force
+          python art/mignon/add_idle_rig.py
+          cp art/mignon/rig-review/mignon-idle.glb static/jack/models/home/mignon-idle.glb
+          cp art/mignon/rig-review/rig-manifest.json static/jack/models/home/mignon-rig-manifest.json
           node scripts/pack-home-release.mjs
           node --test tests/home-release.test.mjs
       - id: publish
         run: |
-          git add static/jack/models/home/home-architecture-runtime.glb static/jack/models/home/release-runtime-manifest.json
+          git add static/jack/models/home/home-architecture-runtime.glb static/jack/models/home/release-runtime-manifest.json static/jack/models/home/mignon-idle.glb static/jack/models/home/mignon-rig-manifest.json
           if ! git diff --cached --quiet; then
             git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish compressed Home architecture runtime"
             git push origin HEAD:refs/heads/world/home-release-candidate
@@ -32,7 +35,7 @@ jobs:
   browser:
     needs: pack
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 20
     env:
       VITE_GAME_PUBLIC: '1'
       VITE_COMPRESSED: '1'
@@ -53,10 +56,12 @@ jobs:
           const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           const url='http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip';
           const errors=[];
-          async function start(p){p.on('pageerror',e=>{errors.push(String(e));console.log('GROUND_ERROR',String(e))});await p.goto(url);await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,ground:!!window.game?.resources?.homeGroundMask&&!!window.game?.resources?.homeGroundDetail,licensed:document.documentElement.dataset.jackLicensedHome,plants:window.game?.world?.homePlantingCounts,studio:document.documentElement.dataset.jackStudio,lights:window.game?.world?.areas?.landing?.nightMaterials,windowPixels:window.game?.world?.areas?.landing?.cottagePanePixels,garden:document.documentElement.dataset.jackGarden,stones:window.game?.world?.areas?.landing?.gardenDetails?.stones,woodland:document.documentElement.dataset.jackWoodland,landscape:window.game?.world?.homeLandscapeCounts,homePaint:window.game?.world?.visualVehicle?.parts?.bodyPainted?.userData?.homePaint}));console.log('GROUND_STATE',JSON.stringify(state));if(state.state!=='ready'||!state.ground||state.licensed!=='ready'||state.plants?.shrubs<12||state.plants?.flowers<25||state.studio!=='ready'||state.lights<8||state.windowPixels<1500||state.garden!=='ready'||state.stones<40||state.woodland!=='ready'||state.landscape?.shrubs<20||state.landscape?.reeds<24||state.homePaint!==true)throw Error('Ground startup failed')}
+          async function start(p){p.on('pageerror',e=>{errors.push(String(e));console.log('GROUND_ERROR',String(e))});await p.goto(url);await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,ground:!!window.game?.resources?.homeGroundMask&&!!window.game?.resources?.homeGroundDetail,licensed:document.documentElement.dataset.jackLicensedHome,plants:window.game?.world?.homePlantingCounts,studio:document.documentElement.dataset.jackStudio,lights:window.game?.world?.areas?.landing?.nightMaterials,windowPixels:window.game?.world?.areas?.landing?.cottagePanePixels,garden:document.documentElement.dataset.jackGarden,stones:window.game?.world?.areas?.landing?.gardenDetails?.stones,woodland:document.documentElement.dataset.jackWoodland,landscape:window.game?.world?.homeLandscapeCounts,homePaint:window.game?.world?.visualVehicle?.parts?.bodyPainted?.userData?.homePaint,mignonRig:document.documentElement.dataset.jackMignonRig}));console.log('GROUND_STATE',JSON.stringify(state));if(state.state!=='ready'||!state.ground||state.licensed!=='ready'||state.plants?.shrubs<12||state.plants?.flowers<25||state.studio!=='ready'||state.lights<8||state.windowPixels<1500||state.garden!=='ready'||state.stones<40||state.woodland!=='ready'||state.landscape?.shrubs<20||state.landscape?.reeds<24||state.homePaint!==true||state.mignonRig!=='ready')throw Error('Ground startup failed')}
           async function capture(p,name){const im=await p.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:82,timeout:90000});const s=im.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('GROUND_RUNTIME_'+name,String(i/6000).padStart(3,'0'),s.slice(i,i+6000))}
           try{
             const p=await b.newPage({viewport:{width:1200,height:760}});await start(p);await p.waitForTimeout(1500);await capture(p,'SPAWN');
+            await p.waitForFunction(()=>window.game.world.areas.landing.dogMixer.time>.15,{},{timeout:25000});
+            console.log('MIGNON_ANIMATION',await p.evaluate(()=>({time:window.game.world.areas.landing.dogMixer.time,rigged:window.game.world.areas.landing.dog.userData.rigged})));
             const visual=await p.evaluate(async()=>{
               const g=window.game;const v=g.world.visualVehicle;const point=g.world.areas.landing.cottage;
               const bounds=[];point.traverse(o=>{if(o.isMesh){o.geometry.computeBoundingBox();const b=o.geometry.boundingBox;for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const z of [b.min.z,b.max.z]){const p=o.position.clone().set(x,y,z).applyMatrix4(o.matrixWorld).project(g.view.camera);bounds.push([p.x,p.y])}}});
@@ -82,11 +87,29 @@ jobs:
             await p.getByRole('button',{name:'Close games',exact:true}).click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
             await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI));await p.waitForTimeout(1500);await capture(p,'GARDEN');
             await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.writing,{},{timeout:20000});await p.evaluate(()=>window.game.world.areas.landing.points.writing.interact());await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-writing'&&window.game.modals.state===1,{},{timeout:20000});if(!await p.locator('[data-name="jack-home-writing"] a[href="https://jackh.fun/blog"]').isVisible())throw Error('Writing link missing');await p.keyboard.press('Escape');await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+                        // Validate the welcome panel and the actual map / respawn lifecycle.
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:4.4,y:1,z:4.7},0));
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.about,{},{timeout:30000});
+            await p.evaluate(()=>window.game.world.areas.landing.points.about.interact());
+            await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-about'&&window.game.modals.state===1,{},{timeout:20000});
+            await p.getByRole('button',{name:'Close about Jack'}).click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            await p.locator('.js-map-trigger').click();await p.waitForFunction(()=>window.game.modals.current?.name==='map'&&window.game.modals.state===1,{},{timeout:20000});
+            await p.waitForFunction(()=>document.querySelector('.js-map-container .js-texture')?.complete&&document.querySelector('.js-map-container .js-texture')?.naturalWidth>0,{},{timeout:20000});
+            await p.locator('.js-map-container .location').first().click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:20000});await p.waitForFunction(()=>Math.hypot(window.game.player.position.x,window.game.player.position.z-9)<1.2,{},{timeout:25000});
+            console.log('HOME_MAP_RESPAWN_PASS');
             await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-20,y:1,z:10},0));await p.waitForTimeout(1800);await capture(p,'WOODLAND');
             await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:61,y:1,z:-12},Math.PI/2));await p.waitForTimeout(2200);await capture(p,'SHORE');
             await p.close();
             const night=await b.newPage({viewport:{width:1200,height:760}});await night.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe&light=night#skip');await night.waitForFunction(()=>document.documentElement.dataset.jackWorldState==='ready',{},{timeout:120000});await night.waitForFunction(()=>window.game.world.areas.landing.nightGlow.value>.9,{},{timeout:15000});await capture(night,'NIGHT');await night.evaluate(()=>{const g=window.game;g.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI);g.view.focusPoint.isTracking=true});await night.waitForTimeout(1500);await capture(night,'NIGHT_GARDEN');await night.close();
-            const mobile=await b.newPage({viewport:{width:412,height:892},isMobile:true,hasTouch:true,deviceScaleFactor:1});await start(mobile);await mobile.waitForTimeout(1500);await capture(mobile,'MOBILE');await mobile.close();
+            const mobile=await b.newPage({viewport:{width:412,height:892},isMobile:true,hasTouch:true,deviceScaleFactor:1});await start(mobile);await mobile.waitForTimeout(1500);await capture(mobile,'MOBILE');await mobile.emulateMedia({reducedMotion:'reduce'});await mobile.waitForFunction(()=>window.game.world.areas.landing.dogMixer.time===0,{},{timeout:20000});await mobile.close();
+            // Exercise the original Start path without #skip, not just automatic reveal.
+            const normal=await b.newPage({viewport:{width:960,height:600}});
+            normal.on('pageerror',e=>errors.push(String(e)));
+            await normal.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe');
+            await normal.waitForFunction(()=>window.game?.reveal?.step===0&&window.game?.inputs?.actions?.has('introStart'),{},{timeout:150000});
+            await normal.keyboard.press('Enter');
+            await normal.waitForFunction(()=>document.documentElement.dataset.jackWorldState==='ready',{},{timeout:120000});
+            await normal.waitForTimeout(1000);await capture(normal,'NORMAL_START');await normal.close();console.log('HOME_NORMAL_START_PASS');
             if(errors.length)throw Error(errors.join('; '));console.log('GROUND_RUNTIME_PASS')
           }finally{await b.close()}
           JS

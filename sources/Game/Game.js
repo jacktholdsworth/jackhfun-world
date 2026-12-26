@@ -163,7 +163,7 @@ export class Game
                 ...(this.homeTerrain ? [
                     [ 'homeArchitecture', 'jack/models/home/home-architecture-runtime.glb', 'gltf' ],
                     [ 'homeDetails', 'jack/models/home/home-details.glb', 'gltf' ],
-                    [ 'homeMignon', 'jack/models/home/mignon-runtime.glb', 'gltf' ],
+                    [ 'homeMignon', 'jack/models/home/mignon-idle.glb', 'gltf' ],
                     [ 'homeCottage', 'jack/models/home/cottage-runtime.glb', 'gltf' ],
                     [ 'homeWorkbench', 'jack/models/home/workbench-runtime.glb', 'gltf' ],
                     [ 'homeWateringCan', 'jack/models/home/watering-can-runtime.glb', 'gltf' ],

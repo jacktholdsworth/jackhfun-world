@@ -27,7 +27,7 @@ for(let i=0;i<before.length;i++){
 assert.ok(b.j.extensionsRequired.includes('KHR_draco_mesh_compression'));
 const hash=b=>createHash('sha256').update(b).digest('hex');
 const manifest=JSON.parse(readFileSync(p+'licensed-runtime-manifest.json'));
-const total=b.b.length+readFileSync(p+'home-details.glb').length+manifest.reduce((n,m)=>n+readFileSync(p+m.name).length,0);
+const total=b.b.length+readFileSync(p+'home-details.glb').length+manifest.reduce((n,m)=>n+readFileSync(p+(m.name==='mignon-runtime.glb'?'mignon-idle.glb':m.name)).length,0);
 assert.ok(total<=5*1024*1024,'Home runtime model budget exceeded: '+total);
-const record={source:source.split('/').at(-1),source_sha256:hash(a.b),file:target.split('/').at(-1),sha256:hash(b.b),bytes:b.b.length,original_bytes:a.b.length,triangles:runtimeTriangles,original_triangles:originalTriangles,removed_triangles:originalTriangles-runtimeTriangles,runtime_model_bytes:total};
+const record={source:source.split('/').at(-1),source_sha256:hash(a.b),file:target.split('/').at(-1),sha256:hash(b.b),bytes:b.b.length,original_bytes:a.b.length,triangles:runtimeTriangles,original_triangles:originalTriangles,removed_triangles:originalTriangles-runtimeTriangles,mignon_runtime:'mignon-idle.glb',runtime_model_bytes:total};
 writeFileSync(p+'release-runtime-manifest.json',JSON.stringify(record,null,2)+'\n');console.log('HOME_RELEASE_BUDGET',JSON.stringify(record));

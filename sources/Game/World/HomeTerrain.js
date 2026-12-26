@@ -1,4 +1,5 @@
 import * as THREE from 'three/webgpu'
+import { clone as cloneSkeleton } from 'three/addons/utils/SkeletonUtils.js'
 import { color, texture, uv, uniform } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { InteractivePoints } from '../InteractivePoints.js'
@@ -171,7 +172,7 @@ export class HomeTerrainWorld{
   // Preserve the approved imported geometry and painted albedo. The original
   // engine shader supplies the same shadows, fog and reveal as the rest of Home.
   this.dog=new THREE.Group();this.dog.name='Mignon — Mint CC0'
-  const dogAsset=g.resources.homeMignon.scene.clone(true)
+  const dogAsset=cloneSkeleton(g.resources.homeMignon.scene)
   const dogMats=new Map()
   let texturedMeshes=0
   dogAsset.traverse(o=>{
@@ -188,18 +189,25 @@ export class HomeTerrainWorld{
    o.castShadow=true;o.receiveShadow=true;texturedMeshes++
   })
   if(!texturedMeshes)throw Error('Approved Mignon has no meshes')
-  // The reviewed asset has no skeletal animation. Keep paws planted rather
-  // than sliding the whole dog. Scale slightly for legibility at game zoom.
+  // Three-joint idle rig reviewed separately on the original, unchanged mesh.
+  // No walking or sliding: the paws and body remain planted.
   dogAsset.scale.setScalar(1.35);this.dog.add(dogAsset)
   this.dog.position.set(-6.85,terrainHeight(-6.85,-.2),-.2)
   this.dog.rotation.y=.38;g.scene.add(this.dog)
   this.dog.userData.source='mint-cc0';this.dog.userData.texturedMeshes=texturedMeshes
+  const clip=g.resources.homeMignon.animations.find(a=>a.name==='Mignon idle')
+  if(!clip||!dogAsset.getObjectByName('Head')||!dogAsset.getObjectByName('Tail'))throw Error('Approved Mignon idle rig missing')
+  this.dogMixer=new THREE.AnimationMixer(dogAsset);this.dogAction=this.dogMixer.clipAction(clip);this.dogAction.play()
+  this.dog.userData.rigged=true
+  document.documentElement.dataset.jackMignonRig='ready'
   document.documentElement.dataset.jackMignon='mint-cc0'
   const reduced=matchMedia('(prefers-reduced-motion: reduce)')
   let hello=0,wasNear=false
   g.ticker.events.on('tick',()=>{
-   if(reduced.matches){this.sprite.material=this.spriteIdle;return}
    if(g.reveal.step<2)return
+   if(reduced.matches){this.sprite.material=this.spriteIdle;if(this.dogMixer.time!==0)this.dogMixer.setTime(0);return}
+   const dogNear=Math.hypot(g.player.position.x-this.dog.position.x,g.player.position.z-this.dog.position.z)<18
+   if(dogNear)this.dogMixer.update(g.ticker.deltaScaled)
    const near=Math.hypot(g.player.position.x+10.78,g.player.position.z-6.12)<7
    if(near&&!wasNear)hello=1
    wasNear=near;hello=Math.max(0,hello-g.ticker.delta)

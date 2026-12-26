@@ -210,8 +210,9 @@ export class InteractivePoints
          */
         // Canvas
         const height = 64
-        const textPaddingLeft = align === InteractivePoints.ALIGN_LEFT ? 60 : 12
-        const textPaddingRight = align === InteractivePoints.ALIGN_LEFT ? 12 : 60
+        const innerPadding=this.game.homeTerrain?84:60
+        const textPaddingLeft = align === InteractivePoints.ALIGN_LEFT ? innerPadding : 12
+        const textPaddingRight = align === InteractivePoints.ALIGN_LEFT ? 12 : innerPadding
         const textOffsetVertical = this.game.homeTerrain ? 0 : 2
         const font = this.game.homeTerrain ? `600 35px system-ui, sans-serif` : `700 ${height}px "Amatic SC"`
 
