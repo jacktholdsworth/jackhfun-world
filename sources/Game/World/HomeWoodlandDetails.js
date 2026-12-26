@@ -7,7 +7,8 @@ import {terrainHeight} from './HomeTerrainData.js'
 // Quiet secondary details, not hero assets. Low stones and grass-like reeds
 // are batched per material; the original native foliage remains the hero.
 export function installWoodlandDetails(game,plan){
- const batches=[[],[],[],[]],palette=['#827e70','#a39a86','#596e42','#8e9b58']
+ // Separate shoreline meshes from nearby woodland: the renderer can cull the distant batches.
+ const batches=[[],[],[],[],[],[]],palette=['#827e70','#a39a86','#596e42','#8e9b58','#827e70','#a39a86']
  const group=new THREE.Group();group.name='Woodland and shoreline detail'
  for(const [i,p] of plan.stones.entries()){
   const geo=new THREE.DodecahedronGeometry(1,0)
@@ -20,7 +21,7 @@ export function installWoodlandDetails(game,plan){
   geo.computeVertexNormals()
   geo.scale(p.w*.5,p.h*.54,p.d*.5);geo.rotateY(p.angle)
   geo.translate(p.x,terrainHeight(p.x,p.z)+p.h*.29,p.z)
-  batches[i%2].push(geo)
+  batches[(p.shore?4:0)+i%2].push(geo)
  }
  for(const [i,p] of plan.reeds.entries()){
   // A five-blade fan of tapered folded leaves, following the shore profile.
@@ -41,7 +42,8 @@ export function installWoodlandDetails(game,plan){
   if(!batches[i].length)continue
   const geo=mergeGeometries(batches[i],false)
   for(const g of batches[i])g.dispose()
-  const material=new MeshDefaultMaterial({colorNode:color(palette[i]),hasWater:true,side:i>=2?THREE.DoubleSide:THREE.FrontSide})
+  const material=new MeshDefaultMaterial({colorNode:color(palette[i]),hasWater:true,side:i===2||i===3?THREE.DoubleSide:THREE.FrontSide})
+  geo.computeBoundingSphere()
   const mesh=new THREE.Mesh(geo,material);mesh.receiveShadow=true;mesh.castShadow=i<2
   group.add(mesh)
  }

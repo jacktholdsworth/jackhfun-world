@@ -4,3 +4,15 @@
 .jack-home-modal .content{padding:24px!important;max-width:460px;width:min(88vw,460px);max-height:80svh;overflow:auto;box-sizing:border-box}.jack-home-modal .jack-game-links{display:grid;gap:9px;margin:15px 0}.jack-home-modal .jack-game-link{display:flex;flex-direction:column;gap:3px;border:1px solid #fff8e879;border-radius:8px;background:#355b47;color:#fff8e8;padding:12px 15px;min-height:44px;text-decoration:none}.jack-home-modal .jack-game-link:hover,.jack-home-modal .jack-game-link:focus-visible{background:#587b59;outline:2px solid #e4c78c}.jack-home-modal .jack-game-link strong{font-size:19px}.jack-home-modal .jack-game-link span{font-size:13px;opacity:.9}.jack-home-modal p{font-size:14px;line-height:1.4}
 
 .jack-home-modal p>a{color:#f4dfb2;text-decoration:underline;text-underline-offset:3px}.jack-home-modal p>a:focus-visible{outline:2px solid #f4dfb2}
+
+/* Home identity: keep the legacy world's UI and all existing escape routes intact. */
+html[data-jack-terrain="original-home"] #jack-escape{gap:6px;font-family:system-ui,sans-serif;font-weight:600}
+html[data-jack-terrain="original-home"] #jack-escape a{background:#263e32ee;color:#f5ecd7;border:1px solid #d2c19b90;border-radius:6px;box-shadow:0 2px 7px #101c2226;letter-spacing:.015em}
+html[data-jack-terrain="original-home"] #jack-escape a:hover{background:#48624c}
+html[data-jack-terrain="original-home"] #jack-escape a:first-child{background:#f2e5c9;color:#253d31;border-color:#f2e5c9}
+html[data-jack-terrain="original-home"] #jack-escape a:first-child:hover{background:#fff2d9}
+html[data-jack-terrain="original-home"] #jack-escape a:focus-visible{outline:2px solid #f6deb0;outline-offset:3px}
+html[data-jack-terrain="original-home"] .jack-home-modal .jack-game-link{background:#304f3f;border-color:#b4a78a;border-radius:6px}
+html[data-jack-terrain="original-home"] .jack-home-modal .jack-game-link strong{font-family:Georgia,serif;font-weight:600}
+html[data-jack-terrain="original-home"] .jack-home-modal .jack-game-link span,html[data-jack-terrain="original-home"] .jack-home-modal p{font-family:system-ui,sans-serif;line-height:1.5}
+@media(max-width:600px){html[data-jack-terrain="original-home"] #jack-escape a{min-height:44px;font-size:11px;padding:7px 9px;box-sizing:border-box}}

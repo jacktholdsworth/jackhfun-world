@@ -3,7 +3,7 @@ import { Game } from '../Game.js'
 import { Track } from '../Tracks.js'
 import { Trails } from '../Trails.js'
 import { remapClamp } from '../utilities/maths.js'
-import { cameraPosition, color, Fn, min, mix, normalWorld, positionViewDirection, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
+import { cameraPosition, color, Fn, min, mix, normalWorld, positionLocal, positionViewDirection, positionWorld, screenCoordinate, texture, uniform, uv, vec2, vec3, vec4 } from 'three/tsl'
 import { clamp } from 'three/src/math/MathUtils.js'
 import gsap from 'gsap'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
@@ -136,6 +136,22 @@ export class VisualVehicle
         this.paints.choices.white = this.game.materials.createGradient('whiteGradient', '#ffffff', '#b5b5b5', this.game.materials.debugPanel?.addFolder({ title: 'whiteGradient' }))
         this.paints.choices.black = this.game.materials.createGradient('blackGradient', '#626262', '#262526', this.game.materials.debugPanel?.addFolder({ title: 'blackGradient' }))
         
+        // Home gets its own field-car livery, without altering any mechanical part,
+        // original-world paint rewards, wheel transforms, or collision geometry.
+        if(this.game.homeTerrain)
+        {
+            const p = positionLocal
+            const base = mix(color('#294b3b'),color('#6b9071'),uv().y)
+            const roof = p.y.smoothstep(.47,.68)
+            const stripe = p.z.abs().smoothstep(.19,.215).oneMinus()
+                .mul(p.y.smoothstep(.04,.16)).mul(roof.oneMinus())
+            const paint = mix(mix(base,color('#e5dbc1'),roof),color('#d3b982'),stripe)
+            this.paints.choices.home = new MeshDefaultMaterial({colorNode:paint})
+            this.homeWheelMaterial = new MeshDefaultMaterial({
+                colorNode:mix(color('#584c38'),color('#ae9060'),uv().y)
+            })
+        }
+
         // Flames
         {
             const material = this.paints.choices.red.clone()
@@ -229,20 +245,21 @@ export class VisualVehicle
                 return false
 
             this.parts.bodyPainted.material = material
+            this.parts.bodyPainted.userData.homePaint = name === 'home'
 
             for(const wheel of this.wheels.items)
             {
                 if(wheel.painted)
-                    wheel.painted.material = material
+                    wheel.painted.material = name === 'home' ? this.homeWheelMaterial : material
             }
         }
         
         // From achievemnts
-        this.paints.changeTo(this.game.achievements.rewards.current.name)
+        this.paints.changeTo(this.game.homeTerrain ? 'home' : this.game.achievements.rewards.current.name)
 
         this.game.achievements.events.on('rewardActiveChange', (reward) =>
         {
-            this.paints.changeTo(reward.name)
+            if(!this.game.homeTerrain)this.paints.changeTo(reward.name)
         })
     }
 
