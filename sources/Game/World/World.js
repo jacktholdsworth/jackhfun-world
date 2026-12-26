@@ -16,6 +16,7 @@ import { VisualTornado } from './VisualTornado.js'
 import { Flowers } from './Flowers.js'
 import { Bricks } from './Bricks.js'
 import { Trees } from './Trees.js'
+import { installHomePines } from './HomePines.js'
 import { Bushes } from './Bushes.js'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { Fireballs } from './Fireballs.js'
@@ -73,9 +74,13 @@ export class World
             this.snow = new Snow()
             if(this.game.homeTerrain)
             {
-                this.birchTrees = new Trees('Birch Tree', this.game.resources.birchTreesVisualModel.scene, treeReferences(0), '#527546', '#91ab65')
-                this.oakTrees = new Trees('Oak Tree', this.game.resources.oakTreesVisualModel.scene, treeReferences(1), '#3f6643', '#82a365')
-                this.cherryTrees = new Trees('Cherry Tree', this.game.resources.cherryTreesVisualModel.scene, treeReferences(2), '#798b53', '#c0b779')
+                const allTrees=[0,1,2].flatMap(treeReferences)
+                // Preserve a handful of garden-adjacent broadleaf silhouettes.
+                const near=allTrees.filter(r=>Math.hypot(r.position.x+10,r.position.z+3)<12)
+                const deciduous=near.filter((_,i)=>i%3===0)
+                const pines=allTrees.filter(r=>!deciduous.includes(r))
+                this.homePines=installHomePines(this.game,pines)
+                if(deciduous.length)this.oakTrees=new Trees('Garden broadleaf',this.game.resources.oakTreesVisualModel.scene,deciduous,'#3f6643','#82a365')
                 // Native instanced foliage, arranged as hedges and garden beds.
                 const plan=plantingPlan(roadDistance,terrainHeight,fixedBoxes)
                 const refs=items=>items.map(p=>{

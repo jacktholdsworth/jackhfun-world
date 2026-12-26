@@ -1,0 +1,80 @@
+name: Import selected Quaternius pine collection
+on:
+  push:
+    branches: [world/home-pines]
+    paths: ['art/home/fetch_pines.py','art/home/prepare_pines.py','.github/workflows/home-pines.yml']
+permissions:
+  contents: read
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    timeout-minutes: 9
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.publish.outputs.sha }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python art/home/fetch_pines.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy
+      - run: blender -b -t 2 --python-exit-code 1 --python art/home/prepare_pines.py
+      - run: |
+          cp art/home/pine-review/home-pines.glb static/jack/models/home/
+          cp art/home/pine-review/manifest.json static/jack/models/home/pine-manifest.json
+          node --test tests/home-pines.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quaternius-pine-review
+          path: art/home/pine-review/
+      - id: publish
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git add static/jack/models/home/home-pines.glb static/jack/models/home/pine-manifest.json
+          git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Import selected Quaternius CC0 pine tree variants"
+          git push origin HEAD:refs/heads/world/home-pines
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+  browser:
+    needs: import
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.import.outputs.sha }}
+          persist-credentials: false
+      - run: node --test tests/home-release.test.mjs tests/home-pines.test.mjs tests/home-layout.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/pines-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          try{
+            for(const [name,viewport] of [['desktop',{width:1200,height:760}],['mobile',{width:412,height:892}]]){
+              const p=await b.newPage({viewport});const errors=[];p.on('pageerror',e=>errors.push(String(e)));
+              await p.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip');
+              await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:150000});
+              const s=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,pines:document.documentElement.dataset.jackPines,trees:window.game?.world?.homePines?.trees,variants:window.game?.world?.homePines?.variants,batches:window.game?.world?.homePines?.batches,nav:!!document.getElementById('jack-compat')||!!document.getElementById('jack-terrain-switch')}));
+              console.log('PINE_RUNTIME',name,JSON.stringify(s));if(s.state!=='ready'||s.pines!=='ready'||s.trees<40||s.variants<2||s.nav)throw Error('Pine startup failed');
+              await p.screenshot({path:'screenshots/'+name+'.jpg',timeout:90000,type:'jpeg',quality:85});
+              if(name==='desktop'){
+                const pos=await p.evaluate(()=>window.game.player.position.toArray());await p.keyboard.down('ArrowUp');try{await p.waitForFunction(a=>Math.hypot(window.game.player.position.x-a[0],window.game.player.position.z-a[2])>.4,pos,{timeout:60000})}finally{await p.keyboard.up('ArrowUp')}
+                await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-20,y:1,z:10},0));await p.waitForTimeout(2000);await p.screenshot({path:'screenshots/woodland.jpg',timeout:90000,type:'jpeg',quality:85});
+              }
+              if(errors.length)throw Error(errors.join('; '));await p.close();
+            }
+            console.log('PINE_RUNTIME_PASS')
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-pine-screenshots
+          path: screenshots/
