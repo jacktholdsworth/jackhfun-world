@@ -106,9 +106,16 @@ export class Reveal
                 }
                 else
                 {
+                    // Direct DOM Start is accessible and does not depend on the render-tick
+                    // pointer state, which can miss a short tap on a slow GPU.
+                    const homeStart=this.game.homeTerrain?document.getElementById('jack-home-start'):null
+                    let started=false
                     // Next function
                     const next = () =>
                     {
+                        if(started)return
+                        started=true
+                        if(homeStart)homeStart.hidden=true
                         this.updateStep(1)
                         this.game.inputs.events.off('introStart', inputCallback)
                         this.game.rayCursor.removeIntersect(intersect)
@@ -146,6 +153,7 @@ export class Reveal
             // { name: 'forward',               categories: [ 'wandering', 'racing', 'cinematic' ], keys: [ 'Keyboard.ArrowUp', 'Keyboard.KeyW', 'Gamepad.up', 'Gamepad.r2' ] },
             // { name: 'right',                 categories: [ 'wandering', 'racing', 'cinematic' ], keys: [ 'Keyboard.ArrowRight', 'Keyboard.KeyD', 'Gamepad.right' ] },
                     this.game.inputs.events.on('introStart', inputCallback)
+                    if(homeStart){homeStart.hidden=false;homeStart.addEventListener('click',next,{once:true})}
                 }
             })
         }
