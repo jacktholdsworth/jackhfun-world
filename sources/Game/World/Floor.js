@@ -64,14 +64,12 @@ export class Floor
             
             if(this.game.homeTerrain){
                 const p=positionWorld.xz
-                const masks=texture(this.game.resources.homeGroundMask,p.div(192).add(.5))
-                const gravel=texture(this.game.resources.homeGravel,p.mul(.38)).r
-                const track=texture(this.game.resources.homeTrack,p.mul(.48)).r
-                const paving=texture(this.game.resources.homePaving,p.mul(.54)).r
-                const broad=texture(this.game.noises.perlin,p.mul(.085)).r
+                const masks=texture(this.game.resources.homeGroundMask,p.div(192).add(.5)).toVar()
+                const detail=texture(this.game.resources.homeGroundDetail,p.mul(.46)).rgb.toVar()
+                const gravel=detail.r,track=detail.g,paving=detail.b
                 // Neutral detail maps preserve the hand-picked palette. Strong enough
                 // to survive the overhead camera and mipmaps, but not photorealistic.
-                const roadColor=mix(color('#88745d'),color('#b7a188'),broad.mul(.55).add(.20))
+                const roadColor=mix(color('#97816a'),baseColor,.48)
                     .mul(gravel.sub(.5).mul(1.35).add(1))
                     .mul(track.sub(.5).mul(2.15).add(1))
                     .mul(masks.a.mul(.12).oneMinus())

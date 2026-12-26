@@ -62,13 +62,22 @@ jobs:
           const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
           const url='http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip';
           const errors=[];
-          async function start(p){p.on('pageerror',e=>{errors.push(String(e));console.log('GROUND_ERROR',String(e))});await p.goto(url);await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,ground:!!window.game?.resources?.homeGroundMask,licensed:document.documentElement.dataset.jackLicensedHome}));console.log('GROUND_STATE',JSON.stringify(state));if(state.state!=='ready'||!state.ground||state.licensed!=='ready')throw Error('Ground startup failed')}
+          async function start(p){p.on('pageerror',e=>{errors.push(String(e));console.log('GROUND_ERROR',String(e))});await p.goto(url);await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,ground:!!window.game?.resources?.homeGroundMask&&!!window.game?.resources?.homeGroundDetail,licensed:document.documentElement.dataset.jackLicensedHome}));console.log('GROUND_STATE',JSON.stringify(state));if(state.state!=='ready'||!state.ground||state.licensed!=='ready')throw Error('Ground startup failed')}
           async function capture(p,name){const im=await p.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:82});const s=im.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('GROUND_RUNTIME_'+name,String(i/6000).padStart(3,'0'),s.slice(i,i+6000))}
           try{
             const p=await b.newPage({viewport:{width:1200,height:760}});await start(p);await p.waitForTimeout(1200);await capture(p,'SPAWN');
-            const initial=await p.evaluate(()=>window.game.player.position.toArray());
-            await p.keyboard.down('ArrowUp');await p.waitForTimeout(2000);await p.keyboard.up('ArrowUp');
-            const pos=await p.evaluate(()=>window.game.player.position.toArray());if(Math.hypot(pos[0]-initial[0],pos[2]-initial[2])<.4)throw Error('No driving movement');
+            // Real keyboard input; wait for observed movement rather than a fixed
+            // wall-clock sleep (SwiftShader can take seconds per simulated frame).
+            await p.bringToFront();
+            const state=()=>p.evaluate(()=>{const g=window.game;return {pos:g.player.position.toArray(),acc:g.player.accelerating,forward:g.inputs.actions.get('forward').active,elapsed:g.ticker.elapsed,sim:g.ticker.elapsedScaled,delta:g.ticker.delta,focus:document.activeElement?.tagName}});
+            const initial=await state();console.log('DRIVE_BEFORE',JSON.stringify(initial));
+            await p.keyboard.down('ArrowUp');
+            try{
+              await p.waitForFunction(()=>window.game.inputs.actions.get('forward').active,{},{timeout:15000,polling:250});
+              await p.waitForFunction((pos)=>Math.hypot(window.game.player.position.x-pos[0],window.game.player.position.z-pos[2])>=.4,initial.pos,{timeout:60000,polling:250});
+            }finally{console.log('DRIVE_HELD',JSON.stringify(await state()));await p.keyboard.up('ArrowUp')}
+            const after=await state();console.log('DRIVE_AFTER',JSON.stringify(after));
+            if(Math.hypot(after.pos[0]-initial.pos[0],after.pos[2]-initial.pos[2])<.4)throw Error('No driving movement');
             await p.evaluate(()=>{const g=window.game;g.physicalVehicle.moveTo({x:-4.75,y:1,z:4},Math.PI);g.view.focusPoint.isTracking=true});
             await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.games,{},{timeout:20000});
             await p.waitForTimeout(1200);await capture(p,'WORKSHOP');

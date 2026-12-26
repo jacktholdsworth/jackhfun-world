@@ -17,6 +17,21 @@ export function installHomeTerrain(game){
  const groundMask=new THREE.DataTexture(makeGroundRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
  groundMask.colorSpace=THREE.NoColorSpace;groundMask.flipY=false;groundMask.minFilter=THREE.LinearFilter;groundMask.magFilter=THREE.LinearFilter;groundMask.generateMipmaps=false;groundMask.needsUpdate=true
  game.resources.homeGroundMask=groundMask
+ // Pack the three reviewed grayscale maps in RGB once, at startup. One GPU
+ // sample replaces three per fragment; originals remain separately archived.
+ const n=512,canvas=document.createElement('canvas');canvas.width=n;canvas.height=n
+ const ctx=canvas.getContext('2d',{willReadFrequently:true})
+ const detail=new Uint8Array(n*n*4);detail.fill(255)
+ for(const [channel,key] of ['homeGravel','homeTrack','homePaving'].entries()){
+  ctx.clearRect(0,0,n,n);ctx.drawImage(game.resources[key].image,0,0,n,n)
+  const pixels=ctx.getImageData(0,0,n,n).data
+  for(let i=0;i<n*n;i++)detail[i*4+channel]=pixels[i*4]
+ }
+ const packed=new THREE.DataTexture(detail,n,n,THREE.RGBAFormat,THREE.UnsignedByteType)
+ packed.colorSpace=THREE.NoColorSpace;packed.flipY=true
+ packed.wrapS=THREE.RepeatWrapping;packed.wrapT=THREE.RepeatWrapping
+ packed.minFilter=THREE.LinearMipmapLinearFilter;packed.magFilter=THREE.LinearFilter;packed.generateMipmaps=true;packed.needsUpdate=true
+ game.resources.homeGroundDetail=packed
  document.documentElement.dataset.jackTerrain='original-home'
 }
 
