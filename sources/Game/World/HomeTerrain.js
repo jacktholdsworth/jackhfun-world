@@ -7,6 +7,7 @@ import { fixedBoxes, homePoints, crateSpawns, lanternSpawns, futureLandmarks } f
 import { woodlandAnchors } from './HomeGardenPlan.js'
 import { homeNightStrength } from './HomeLighting.js'
 import { makeCottageWindowMask } from './HomeCottageWindows.js'
+import { installGardenDetails } from './HomeGardenDetails.js'
 
 export function installHomeTerrain(game){
  const texture=new THREE.DataTexture(makeRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
@@ -88,6 +89,8 @@ export class HomeTerrainWorld{
   this.installDetails(convert)
   this.installLicensedHome()
   this.installHomeLights()
+  this.gardenDetails=installGardenDetails(game)
+  document.documentElement.dataset.jackGarden='ready'
   for(const p of homePoints)this.points[p.id]=this.point(p.x,p.z,p.label,()=>game.modals.open(p.modal))
   document.documentElement.dataset.jackHomeArchitecture='ready'
  }

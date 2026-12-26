@@ -1,0 +1,2 @@
+# Garden composition
+Baseline verified run 51917310881. Garden now uses low masonry boundaries with 2.2 m entrance, seven cosmetic stepping stones connecting courtyard to the studio approach, and a local route diagram on the existing map board. Three merged material batches, no new model downloads. Walls have fixed colliders. Revised flower bed layout. Initial flagstone placement overlapped studio foundation; route redirected outside the shell. Production untouched; real device performance and screenshot quality remain gates. Existing model library still 5.59 MiB.

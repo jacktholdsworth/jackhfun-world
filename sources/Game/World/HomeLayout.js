@@ -1,5 +1,7 @@
 // Shared collider and interaction plan. Dimensions are full extents in local world units.
+import {gardenBorderBoxes} from './HomeGardenDetailsPlan.js';
 export const fixedBoxes=[
+ ...gardenBorderBoxes,
  ['Cottage walls',-10,-6,2.1,6.3,4.2,4.7],
  ['Cottage porch',-10,-3.55,.9,1.6,1.8,.65],
  ['Workshop floor',-10,4,.1,6.2,.2,4.2],
