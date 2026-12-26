@@ -1,0 +1,47 @@
+name: Inventory Quaternius Standard nature assets
+on:
+  push:
+    branches: [art/quaternius-nature]
+    paths: ['.github/workflows/quaternius-nature.yml']
+permissions:
+  contents: read
+jobs:
+  inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Retrieve only the selected public CC0 folder
+        run: |
+          set -euo pipefail
+          git init --quiet /tmp/quaternius
+          cd /tmp/quaternius
+          git remote add origin https://github.com/agentkaerf/FreeModels.git
+          git sparse-checkout init --cone
+          git sparse-checkout set 'Stylized Nature MegaKit[Standard]'
+          git fetch --depth=1 --filter=blob:none origin db3df04d1e4714298a09510b26fb6de6645138a2
+          git checkout --detach FETCH_HEAD
+          test "$(git rev-parse HEAD)" = 'db3df04d1e4714298a09510b26fb6de6645138a2'
+          test -d 'Stylized Nature MegaKit[Standard]'
+      - name: Catalogue the actual models and verify payloads
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json, hashlib
+          root=Path('/tmp/quaternius/Stylized Nature MegaKit[Standard]')
+          entries=[]
+          for p in sorted(root.rglob('*')):
+              if not p.is_file() or p.is_symlink(): continue
+              if p.suffix.lower() not in ('.gltf','.glb','.png','.jpg','.jpeg','.bin','.webp'): continue
+              b=p.read_bytes()
+              assert not b.startswith(b'version https://git-lfs.github.com/spec/v1'),str(p)
+              entries.append(dict(path=str(p.relative_to(root)),bytes=len(b),sha256=hashlib.sha256(b).hexdigest()))
+          models=[x for x in entries if x['path'].lower().endswith(('.gltf','.glb'))]
+          assert len(models)>=5, 'No usable model collection'
+          print('QUATERNIUS_MODELS',json.dumps(models))
+          Path('nature-inventory.json').write_text(json.dumps({'author':'Quaternius','license':'CC0-1.0','edition':'Standard','official':'https://quaternius.itch.io/stylized-nature-megakit','mirror':'https://github.com/agentkaerf/FreeModels','commit':'db3df04d1e4714298a09510b26fb6de6645138a2','files':entries},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quaternius-standard-inventory
+          path: nature-inventory.json
+          retention-days: 14
