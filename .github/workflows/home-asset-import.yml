@@ -17,6 +17,7 @@ jobs:
           run-id: 51866939612
           github-token: ${{ github.token }}
           path: /tmp/review
+      - run: python -m pip install Pillow
       - run: |
           python - <<'PY'
           import pathlib,hashlib,struct,json
@@ -26,9 +27,46 @@ jobs:
           assert b[:4]==b'glTF' and len(b)==struct.unpack_from('<I',b,8)[0]
           n=struct.unpack_from('<I',b,12)[0]; j=json.loads(b[20:20+n])
           triangles=sum(j['accessors'][pr['indices']]['count']//3 for m in j['meshes'] for pr in m['primitives'])
-          assert 10000<triangles<30000 and len(b)<5*1024*1024 and len(j.get('images',[]))>=1
+          print('MIGNON_BEFORE',len(b),triangles,len(j.get('images',[])))
+          assert 10000<triangles<30000 and len(j.get('images',[]))>=1
+          # Blender re-exports embedded maps as PNG. Keep all geometry and UV data
+          # unchanged; encode opaque base colour as high-quality JPEG, preserve
+          # other maps as PNG, resize only if larger than 1024.
+          from PIL import Image
+          import io
+          if len(b)>2500000:
+              bin_start=28+n
+              original=b[bin_start:]
+              views=j['bufferViews']
+              base_textures={m.get('pbrMetallicRoughness',{}).get('baseColorTexture',{}).get('index') for m in j['materials']}
+              base_images={j['textures'][i].get('source') for i in base_textures if i is not None}
+              replacements={}
+              for i,im in enumerate(j['images']):
+                  idx=im['bufferView'];v=views[idx];off=v.get('byteOffset',0)
+                  pic=Image.open(io.BytesIO(original[off:off+v['byteLength']]))
+                  pic.thumbnail((1024,1024),Image.Resampling.LANCZOS)
+                  f=io.BytesIO()
+                  if i in base_images and ('A' not in pic.getbands() or pic.getchannel('A').getextrema()==(255,255)):
+                      pic.convert('RGB').save(f,'JPEG',quality=94,subsampling=0);im['mimeType']='image/jpeg'
+                  else:
+                      pic.save(f,'PNG',optimize=True);im['mimeType']='image/png'
+                  replacements[idx]=f.getvalue()
+              # Append replacement maps; rebuild all buffer views without modifying
+              # geometry bytes. GLB uses a single embedded buffer.
+              data=bytearray()
+              for i,v in enumerate(views):
+                  off=v.get('byteOffset',0);chunk=replacements.get(i,original[off:off+v['byteLength']])
+                  while len(data)%4:data.append(0)
+                  v['byteOffset']=len(data);v['byteLength']=len(chunk);data.extend(chunk)
+              while len(data)%4:data.append(0)
+              j['buffers'][0]['byteLength']=len(data)
+              js=json.dumps(j,separators=(',',':')).encode()
+              js+=b' '*((-len(js))%4)
+              b=struct.pack('<4sII',b'glTF',2,28+len(js)+len(data))+struct.pack('<II',len(js),0x4e4f534a)+js+struct.pack('<II',len(data),0x004e4942)+data
+              (p/'mignon-candidate.glb').write_bytes(b)
+          assert len(b)<5*1024*1024, f'Optimised dog too large: {len(b)}'
           assert any('baseColorTexture' in m.get('pbrMetallicRoughness',{}) for m in j['materials'])
-          meta={'source':'https://mint.gg/free-3d-models/pomeranian-dog','license':'CC0-1.0','source_sha256':hashlib.sha256((p/'original.glb').read_bytes()).hexdigest(),'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b),'triangles':triangles,'images':len(j['images']),'animations':len(j.get('animations',[])),'approved_review_run':51866939612}
+          meta={'source':'https://mint.gg/free-3d-models/pomeranian-dog','license':'CC0-1.0','source_sha256':hashlib.sha256((p/'original.glb').read_bytes()).hexdigest(),'sha256':hashlib.sha256(b).hexdigest(),'bytes':len(b),'triangles':triangles,'images':len(j['images']),'animations':len(j.get('animations',[])),'approved_review_run':51866939612,'texture_optimisation':'1024px cap and opaque base colour JPEG q94 if needed; original geometry retained'}
           (p/'mignon-manifest.json').write_text(json.dumps(meta,indent=2)+'\n')
           print('MIGNON_METRICS',json.dumps(meta))
           PY
