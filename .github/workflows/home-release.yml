@@ -84,17 +84,22 @@ jobs:
             await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.games,{},{timeout:20000});
             await p.waitForTimeout(1200);await capture(p,'WORKSHOP');
             await p.evaluate(()=>window.game.world.areas.landing.points.games.interact());await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-games'&&window.game.modals.state===1,{},{timeout:20000});
-                        // Validate actual outbound click requests without changing production.
+                        // Context-level route catches the initial navigation of a new tab.
             const destinations=['few-shot','same-same','flock-off'].map(s=>'https://jackh.fun/games/'+s);
-            await p.route('https://jackh.fun/**',route=>route.fulfill({status:204,body:''}));
-            for(const url of destinations){
-              const request=p.waitForRequest(r=>r.url()===url,{timeout:15000});
-              await p.locator('[data-name="jack-home-games"] a[href="'+url+'"]').click({noWaitAfter:true});await request;
+            const context=p.context();const outbound=[];
+            await context.route('https://jackh.fun/**',async route=>{outbound.push(route.request().url());await route.fulfill({status:200,contentType:'text/html',body:'<html><body>Navigation test</body></html>'})});
+            async function verifyLink(modal,url){
+              const [tab]=await Promise.all([context.waitForEvent('page',{timeout:45000}),p.locator('[data-name="'+modal+'"] a[href="'+url+'"]').click({timeout:45000})]);
+              await tab.waitForURL(url,{timeout:45000});await tab.waitForLoadState('domcontentloaded');
+              if(!outbound.includes(url))throw Error('Missing actual outbound navigation: '+url);
+              await tab.close();await p.bringToFront();console.log('HOME_OUTBOUND_PASS',url);
             }
-            await p.unroute('https://jackh.fun/**');console.log('HOME_GAME_LINK_CLICKS_PASS');
+            await capture(p,'GAMES_MENU');
+            for(const destination of destinations)await verifyLink('jack-home-games',destination);
+            console.log('HOME_GAME_LINK_CLICKS_PASS');
             await p.getByRole('button',{name:'Close games',exact:true}).click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
             await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI));await p.waitForTimeout(1500);await capture(p,'GARDEN');
-            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.writing,{},{timeout:20000});await p.evaluate(()=>window.game.world.areas.landing.points.writing.interact());await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-writing'&&window.game.modals.state===1,{},{timeout:20000});if(!await p.locator('[data-name="jack-home-writing"] a[href="https://jackh.fun/blog"]').isVisible())throw Error('Writing link missing');await p.keyboard.press('Escape');await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.writing,{},{timeout:20000});await p.evaluate(()=>window.game.world.areas.landing.points.writing.interact());await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-writing'&&window.game.modals.state===1,{},{timeout:20000});await verifyLink('jack-home-writing','https://jackh.fun/blog');await context.unroute('https://jackh.fun/**');await p.keyboard.press('Escape');await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
                         // Validate the welcome panel and the actual map / respawn lifecycle.
             await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:4.4,y:1,z:4.7},0));
             await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.about,{},{timeout:30000});
