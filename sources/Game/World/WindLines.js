@@ -141,6 +141,8 @@ export class WindLines
 
     display()
     {
+        // Home uses vegetation movement instead of conspicuous white streaks.
+        if(this.game.homeTerrain)return
         const windLine = this.pool.find(windLine => windLine.available)
 
         if(!windLine)

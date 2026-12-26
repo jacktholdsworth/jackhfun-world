@@ -1,0 +1,111 @@
+name: Garden studio asset and browser gate
+on:
+  push:
+    branches: [world/home-studio]
+permissions:
+  contents: read
+jobs:
+  assets:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.publish.outputs.sha }}
+    env:
+      HOME_RUNTIME_ONLY: '1'
+      HOME_LICENSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: world/home-studio
+      - run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sudo apt-get update -qq && sudo apt-get install -y -qq blender python3-numpy python3-pil
+          blender -b -t 2 --python-exit-code 1 --python art/home/build_home.py
+          cp art/home/output/home_architecture.glb static/jack/models/home/home-architecture.glb
+          python - <<'PY'
+          import json,struct,pathlib,hashlib
+          p=pathlib.Path('static/jack/models/home/home-architecture.glb');b=p.read_bytes();n=struct.unpack_from('<I',b,12)[0];j=json.loads(b[20:20+n])
+          m=dict(bytes=len(b),triangles=sum(j['accessors'][pr['indices']]['count']//3 for me in j['meshes'] for pr in me['primitives']),draws=sum(len(me['primitives']) for me in j['meshes']),sha256=hashlib.sha256(b).hexdigest())
+          names={x.get('name','') for x in j['materials']}
+          assert {'studioWindow','studioLamp','studioScreen'}<=names,names
+          assert m['bytes']<5*1024*1024 and m['triangles']<=150000 and m['draws']<=100
+          p.with_name('manifest.json').write_text(json.dumps(m,indent=2)+'\n')
+          total=m['bytes']+sum(x['bytes'] for x in json.loads(p.with_name('licensed-runtime-manifest.json').read_text()))+p.with_name('home-details.glb').stat().st_size
+          print('STUDIO_METRICS',json.dumps(m),'TOTAL',total)
+          PY
+      - id: publish
+        run: |
+          git add static/jack/models/home/home-architecture.glb static/jack/models/home/manifest.json
+          if ! git diff --cached --quiet; then
+            git -c user.name="jackh.fun asset build" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" commit -m "Publish garden studio Blender model"
+            git push origin HEAD:refs/heads/world/home-studio
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: garden-studio-blender
+          path: |
+            art/home/output/home_blockout.blend
+            static/jack/models/home/home-architecture.glb
+            static/jack/models/home/manifest.json
+          retention-days: 14
+  browser:
+    needs: assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      VITE_GAME_PUBLIC: '1'
+      VITE_COMPRESSED: '1'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ needs.assets.outputs.sha }}
+          persist-credentials: false
+      - run: node --test tests/home-terrain.test.mjs tests/home-layout.test.mjs tests/home-polish.test.mjs tests/mignon-asset.test.mjs tests/home-ground.test.mjs tests/home-composition.test.mjs tests/home-studio.test.mjs
+      - run: npm install --force && npm run build
+      - run: npm install --no-save --force @playwright/test@1.64.1
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 >/tmp/home-preview.log 2>&1 &
+          mkdir -p screenshots
+          node --input-type=module <<'JS'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+          const url='http://127.0.0.1:4173/?world=home-terrain&graphics=safe#skip';
+          const errors=[];
+          async function start(p){p.on('pageerror',e=>{errors.push(String(e));console.log('GROUND_ERROR',String(e))});await p.goto(url);await p.waitForFunction(()=>['ready','error'].includes(document.documentElement.dataset.jackWorldState),{},{timeout:120000});const state=await p.evaluate(()=>({state:document.documentElement.dataset.jackWorldState,ground:!!window.game?.resources?.homeGroundMask&&!!window.game?.resources?.homeGroundDetail,licensed:document.documentElement.dataset.jackLicensedHome,plants:window.game?.world?.homePlantingCounts,studio:document.documentElement.dataset.jackStudio,lights:window.game?.world?.areas?.landing?.nightMaterials}));console.log('GROUND_STATE',JSON.stringify(state));if(state.state!=='ready'||!state.ground||state.licensed!=='ready'||state.plants?.shrubs<12||state.plants?.flowers<25||state.studio!=='ready'||state.lights<3)throw Error('Ground startup failed')}
+          async function capture(p,name){const im=await p.screenshot({path:'screenshots/'+name+'.jpg',type:'jpeg',quality:82});const s=im.toString('base64');for(let i=0;i<s.length;i+=6000)console.log('GROUND_RUNTIME_'+name,String(i/6000).padStart(3,'0'),s.slice(i,i+6000))}
+          try{
+            const p=await b.newPage({viewport:{width:1200,height:760}});await start(p);await p.waitForTimeout(1200);await capture(p,'SPAWN');
+            // Real keyboard input; wait for observed movement rather than a fixed
+            // wall-clock sleep (SwiftShader can take seconds per simulated frame).
+            await p.bringToFront();
+            const state=()=>p.evaluate(()=>{const g=window.game;return {pos:g.player.position.toArray(),acc:g.player.accelerating,forward:g.inputs.actions.get('forward').active,elapsed:g.ticker.elapsed,sim:g.ticker.elapsedScaled,delta:g.ticker.delta,focus:document.activeElement?.tagName}});
+            const initial=await state();console.log('DRIVE_BEFORE',JSON.stringify(initial));
+            await p.keyboard.down('ArrowUp');
+            try{
+              await p.waitForFunction(()=>window.game.inputs.actions.get('forward').active,{},{timeout:15000,polling:250});
+              await p.waitForFunction((pos)=>Math.hypot(window.game.player.position.x-pos[0],window.game.player.position.z-pos[2])>=.4,initial.pos,{timeout:60000,polling:250});
+            }finally{console.log('DRIVE_HELD',JSON.stringify(await state()));await p.keyboard.up('ArrowUp')}
+            const after=await state();console.log('DRIVE_AFTER',JSON.stringify(after));
+            if(Math.hypot(after.pos[0]-initial.pos[0],after.pos[2]-initial.pos[2])<.4)throw Error('No driving movement');
+            await p.evaluate(()=>{const g=window.game;g.physicalVehicle.moveTo({x:-4.75,y:1,z:4},Math.PI);g.view.focusPoint.isTracking=true});
+            await p.waitForFunction(()=>window.game.interactivePoints.activeItem===window.game.world.areas.landing.points.games,{},{timeout:20000});
+            await p.waitForTimeout(1200);await capture(p,'WORKSHOP');
+            await p.evaluate(()=>window.game.world.areas.landing.points.games.interact());await p.waitForFunction(()=>window.game.modals.current?.name==='jack-home-games'&&window.game.modals.state===1,{},{timeout:20000});
+            await p.getByRole('button',{name:'Close games',exact:true}).click();await p.waitForFunction(()=>window.game.modals.state===3,{},{timeout:10000});
+            await p.evaluate(()=>window.game.physicalVehicle.moveTo({x:-3.5,y:1,z:-3},Math.PI));await p.waitForTimeout(1500);await capture(p,'GARDEN');
+            await p.close();
+            const night=await b.newPage({viewport:{width:1200,height:760}});await night.goto('http://127.0.0.1:4173/?world=home-terrain&graphics=safe&light=night#skip');await night.waitForFunction(()=>document.documentElement.dataset.jackWorldState==='ready',{},{timeout:120000});await night.waitForFunction(()=>window.game.world.areas.landing.nightGlow.value>.9,{},{timeout:15000});await capture(night,'NIGHT');await night.close();
+            const mobile=await b.newPage({viewport:{width:412,height:892},isMobile:true,hasTouch:true,deviceScaleFactor:1});await start(mobile);await mobile.waitForTimeout(1500);await capture(mobile,'MOBILE');await mobile.close();
+            if(errors.length)throw Error(errors.join('; '));console.log('GROUND_RUNTIME_PASS')
+          }finally{await b.close()}
+          JS
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-studio-screenshots
+          path: screenshots/
+          retention-days: 14

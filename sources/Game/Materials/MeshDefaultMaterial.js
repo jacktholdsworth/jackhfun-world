@@ -118,6 +118,11 @@ export class MeshDefaultMaterial extends THREE.MeshLambertNodeMaterial
                 outputColor.assign(mix(outputColor, shadowColor, combinedShadowMix))
             }
             
+            // Optional self-illumination for authored Home lamps and screens.
+            // No change to materials that do not explicitly opt in.
+            if(parameters.emissionColorNode && parameters.emissionStrengthNode)
+                outputColor.assign(mix(outputColor, parameters.emissionColorNode, parameters.emissionStrengthNode.clamp(0,1)))
+
             // Fog
             if(this.hasFog)
                 outputColor.assign(this.game.fog.strength.mix(outputColor, this.game.fog.color))

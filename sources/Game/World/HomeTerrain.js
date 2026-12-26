@@ -1,10 +1,11 @@
 import * as THREE from 'three/webgpu'
-import { color, texture, uv } from 'three/tsl'
+import { color, texture, uv, uniform } from 'three/tsl'
 import { MeshDefaultMaterial } from '../Materials/MeshDefaultMaterial.js'
 import { InteractivePoints } from '../InteractivePoints.js'
 import { makeRaster, makeGroundRaster, makePositions, terrainHeight, roadDistance } from './HomeTerrainData.js'
 import { fixedBoxes, homePoints, crateSpawns, lanternSpawns, futureLandmarks } from './HomeLayout.js'
 import { woodlandAnchors } from './HomeGardenPlan.js'
+import { homeNightStrength } from './HomeLighting.js'
 
 export function installHomeTerrain(game){
  const texture=new THREE.DataTexture(makeRaster(),512,512,THREE.RGBAFormat,THREE.UnsignedByteType)
@@ -60,6 +61,8 @@ export function treeReferences(kind){
 export class HomeTerrainWorld{
  constructor(game){
   this.game=game;this.isIn=false;this.points={}
+  this.nightGlow=uniform(homeNightStrength(game.dayCycles.progress))
+  this.nightMaterials=0
   const model=game.resources.homeArchitecture.scene.clone(true)
   model.name='Home architecture'
   const mats=new Map()
@@ -69,7 +72,10 @@ export class HomeTerrainWorld{
     // The original slate palette produced a checkerboard roof at gameplay distance.
     const slate=name.startsWith('slate')
     const c=slate?color(name.includes('light')?'#535d60':name.includes('dark')?'#454e51':'#4d575a'):color(m.color)
-    mats.set(m,new MeshDefaultMaterial({colorNode:c,hasWater:true}))
+    const lit=name.startsWith('studiowindow')||name.startsWith('studiolamp')||name.startsWith('studioscreen')
+    const emission=lit?{emissionColorNode:color(name.startsWith('studioscreen')?'#a0dfc7':'#ffd49a'),emissionStrengthNode:this.nightGlow.mul(.92)}:{}
+    if(lit)this.nightMaterials++
+    mats.set(m,new MeshDefaultMaterial({colorNode:c,hasWater:true,...emission}))
    }
    return mats.get(m)
   }
@@ -80,6 +86,7 @@ export class HomeTerrainWorld{
   this.crates=crateSpawns.map(([x,z,y])=>this.makeCrate(x,z,y))
   this.installDetails(convert)
   this.installLicensedHome()
+  this.installHomeLights()
   for(const p of homePoints)this.points[p.id]=this.point(p.x,p.z,p.label,()=>game.modals.open(p.modal))
   document.documentElement.dataset.jackHomeArchitecture='ready'
  }
@@ -114,7 +121,8 @@ export class HomeTerrainWorld{
    return root
   }
   this.cottage=adapt('homeCottage','Mint stone cottage',[-10,-6],6.4,6.5,4.9)
-  this.workbench=adapt('homeWorkbench','Mint tool bench',[-12.1,4],.94,1.8,2.35,Math.PI/2)
+  this.workbench=adapt('homeWorkbench','Mint tool bench',[-11.05,4],.94,1.8,2.35,Math.PI/2)
+  this.workbench.position.y+=.23
   this.wateringCan=adapt('homeWateringCan','Poly Haven watering can',[-7.85,-1.1],.55,.55,.55,.6)
   document.documentElement.dataset.jackLicensedHome='ready'
  }
@@ -124,7 +132,7 @@ export class HomeTerrainWorld{
    const source=library.getObjectByName(name)
    if(!source)throw Error('Missing Home detail '+name)
    const model=source.clone(true)
-   model.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);o.castShadow=true;o.receiveShadow=true}})
+   model.traverse(o=>{if(o.isMesh){const material=m=>{if(name==='Lantern'&&m.name.toLowerCase().startsWith('ochre')){this.nightMaterials++;return new MeshDefaultMaterial({colorNode:color(m.color),hasWater:false,emissionColorNode:color('#ffcc83'),emissionStrengthNode:this.nightGlow.mul(.95)})}return convert(m)};o.material=Array.isArray(o.material)?o.material.map(material):material(o.material);o.castShadow=true;o.receiveShadow=true}})
    return model
   }
   this.landmarks=futureLandmarks.map(p=>{
@@ -138,7 +146,7 @@ export class HomeTerrainWorld{
   const portrait=new THREE.Group();portrait.name='Pixel Jack plaque'
   const frame=new THREE.Mesh(new THREE.BoxGeometry(1.16,1.27,.075),new MeshDefaultMaterial({colorNode:color('#355b47')}));
   const sprite=new THREE.Mesh(new THREE.PlaneGeometry(1.05,1.085),this.spriteMaterial(g.resources.homeJackIdle))
-  sprite.position.z=.046;portrait.add(frame,sprite);portrait.position.set(-9.2,1.6,6.12);g.scene.add(portrait)
+  sprite.position.z=.046;portrait.add(frame,sprite);portrait.position.set(-10.78,1.6,6.12);g.scene.add(portrait)
   this.portrait=portrait;this.sprite=sprite;this.spriteIdle=sprite.material;this.spriteWave=this.spriteMaterial(g.resources.homeJackWave)
   // Preserve the approved imported geometry and painted albedo. The original
   // engine shader supplies the same shadows, fog and reveal as the rest of Home.
@@ -172,12 +180,27 @@ export class HomeTerrainWorld{
   g.ticker.events.on('tick',()=>{
    if(reduced.matches){this.sprite.material=this.spriteIdle;return}
    if(g.reveal.step<2)return
-   const near=Math.hypot(g.player.position.x+9.2,g.player.position.z-6.12)<7
+   const near=Math.hypot(g.player.position.x+10.78,g.player.position.z-6.12)<7
    if(near&&!wasNear)hello=1
    wasNear=near;hello=Math.max(0,hello-g.ticker.delta)
    this.sprite.material=hello>0?this.spriteWave:this.spriteIdle
   },9)
   document.documentElement.dataset.jackHomeDetails='ready'
+ }
+ installHomeLights(){
+  const g=this.game
+  const material=new MeshDefaultMaterial({
+   colorNode:color('#e9b770'),emissionColorNode:color('#e9b770'),emissionStrengthNode:uniform(1),
+   alphaNode:uv().sub(.5).length().mul(2).oneMinus().max(0).pow(2).mul(this.nightGlow).mul(.28),
+   transparent:true,depthWrite:false,alphaTest:.002,hasWater:false,hasCoreShadows:false,hasDropShadows:false,hasLightBounce:false
+  })
+  this.lightPools=[]
+  for(const [x,z,y,r] of [...lanternSpawns.map(([x,z])=>[x,z,terrainHeight(x,z)+.042,1.8]),[-9.55,4,.249,1.65]]){
+   const mesh=new THREE.Mesh(new THREE.PlaneGeometry(r*2,r*2),material)
+   mesh.rotation.x=-Math.PI/2;mesh.position.set(x,y,z);mesh.renderOrder=2;g.scene.add(mesh);this.lightPools.push(mesh)
+  }
+  g.ticker.events.on('tick',()=>{this.nightGlow.value=homeNightStrength(g.dayCycles.progress);for(const mesh of this.lightPools)mesh.visible=this.nightGlow.value>.01},9)
+  document.documentElement.dataset.jackStudio='ready'
  }
  spriteMaterial(map){
   const node=texture(map,uv())

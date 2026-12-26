@@ -19,6 +19,12 @@ def material(name,hexcode,rough=.8,metal=0):
     return m
 M={name:material(name,c,r,m) for name,c,r,m in [
 ('stone','#A38B68',.86,0),('stoneLight','#B5A084',.88,0),('stoneDark','#86755D',.9,0),('slate','#474F55',.82,0),('slateLight','#5D646A',.83,0),('slateDark','#363F44',.88,0),('forest','#355B47',.55,0),('gravel','#D8B989',.95,0),('soil','#766748',.95,0),('grass','#788E57',.95,0),('grassLight','#96A875',.95,0),('amber','#F4BE63',.4,0),('violet','#8973B1',.5,0),('ivory','#F1E1BD',.7,0),('wood','#70533C',.88,0),('woodLight','#B09064',.86,0),('metal','#3E4749',.6,.25),('brass','#B69353',.45,.3),('glass','#68918C',.42,0),('pink','#C7818D',.8,0),('leaf','#53744D',.94,0)]}
+# Individually named illuminated materials let the game switch lights with time of day.
+M['studioWindow']=material('studioWindow','#D7AD6B',.55)
+M['studioLamp']=material('studioLamp','#F3C67F',.5)
+M['studioScreen']=material('studioScreen','#8DB8B1',.5)
+M['studioCladding']=material('studioCladding','#7C8B70',.86)
+M['studioCladdingLight']=material('studioCladdingLight','#85947A',.86)
 groups={}
 def group(name):
     if name not in groups:
@@ -100,33 +106,64 @@ def cottage():
     cube('Chimney',x-2.9,z-.7,5.28,.85,.85,2.1,'stoneDark',g,.045)
     cube('Chimney coping',x-2.9,z-.7,6.32,1.06,1.05,.15,'stoneLight',g,.025)
 def workshop():
+    # Compact timber garden studio: a sheltered rear room and an open,
+    # roofless-front pergola. The game camera can see the actual equipment.
     g='H02 Workshop';x,z=-10,4
-    cube('Workshop floor',x,z,.10,6.2,4.2,.20,'stoneDark',g,.04)
-    cube('Back wall',x-2.9,z,1.45,.22,4,2.9,'stone',g,.02)
-    for zz in [z-1.9,z+1.9]:cube('Side wall',x,zz,1.45,6,.22,2.9,'stone',g,.02)
-    cube('Front beam',x+2.9,z,2.75,.30,4,.42,'wood',g,.025)
-    for zz in [z-1.65,z+1.65]:cube('Front post',x+2.86,zz,1.4,.28,.28,2.8,'wood',g,.025)
-    roof('Garage roof',x,z,6.5,4.55,2.96,3.6,g)
-    # Architectural side door and high window, visible in the approach.
-    cube('Side personnel door',x+.8,z+2.03,1.05,.88,.11,2.0,'forest',g,.03)
-    cube('Side window recess',x-1.25,z+2.03,1.65,1.08,.12,.68,'wood',g,.03)
-    cube('Side window glass',x-1.25,z+2.11,1.65,.92,.035,.52,'amber',g,.01)
-    cube('Side window mullion',x-1.25,z+2.15,1.65,.06,.045,.54,'wood',g)
-    # Licensed workbench replaces the original table and legs in the runtime export.
-    if os.environ.get('HOME_LICENSED')!='1':
-        cube('Workbench',x-2.1,z,1.0,.9,2.7,.14,'woodLight',g,.035)
-        for zz in [z-1.1,z+1.1]:cube('Bench leg',x-2.1,zz,.53,.14,.15,.96,'wood',g,.02)
-    cube('CRT case',x-2.1,z-.65,1.43,.55,.65,.67,'ivory',g,.045)
-    cube('CRT display',x-1.80,z-.65,1.46,.045,.47,.43,'glass',g,.012)
-    cube('Keyboard',x-1.66,z-.65,1.1,.34,.62,.07,'ivory',g,.015)
-    cube('Prototype circuit board',x-2.0,z+.65,1.1,.48,.48,.06,'forest',g,.012)
-    for i in range(4):cube('Chip',x-2.13+i*.09,z+.65,1.16,.065,.25,.06,'metal',g,.005)
-    # Game cabinet near garage threshold.
-    cube('Arcade cabinet',x+1.4,z+1.15,.92,.84,1.0,1.78,'forest','H04 Cabinet',.07)
-    cube('Screen bezel',x+1.85,z+1.15,1.39,.12,.78,.65,'metal','H04 Cabinet',.035)
-    cube('Screen',x+1.94,z+1.15,1.39,.045,.65,.52,'violet','H04 Cabinet',.012)
-    cube('Control deck',x+1.8,z+1.15,1.03,.5,.92,.13,'ivory','H04 Cabinet',.025)
-    for zz in [z+.98,z+1.28]:disc('Arcade button',x+1.95,zz,.07,1.12,'amber','H04 Cabinet')
+    cube('Raised stone foundation',x,z,.10,6.2,4.2,.20,'stoneDark',g,.04)
+    for k in range(15):
+        cube('Oiled deck board',x,z-1.89+k*.27,.215,5.91,.258,.035,'woodLight' if k%4 else 'wood',g,.009)
+    # Low masonry plinth, then vertically boarded rear and north walls.
+    cube('Back plinth',-12.9,4,.37,.22,4,.38,'stone',g,.025)
+    cube('North plinth',-10,2.1,.37,6,.22,.38,'stone',g,.025)
+    cube('Rear south plinth',-11.55,5.9,.37,2.9,.22,.38,'stone',g,.025)
+    for k in range(16):
+        zz=2.2+k*.235
+        cube('Back vertical cladding',-12.88,zz,1.70,.18,.226,2.28,'studioCladdingLight' if k%5==0 else 'studioCladding',g,.012)
+    for k in range(24):
+        xx=-12.88+k*.245
+        cube('North vertical cladding',xx,2.10,1.70,.235,.18,2.28,'studioCladdingLight' if k%7==0 else 'studioCladding',g,.012)
+    for k in range(12):
+        xx=-12.87+k*.245
+        cube('South vertical cladding',xx,5.90,1.70,.235,.18,2.28,'studioCladdingLight' if k%5==0 else 'studioCladding',g,.012)
+    # A real architectural break at the rear roof / open terrace.
+    for xx in [-12.84,-10.05,-7.14]:
+        for zz in [2.24,5.76]:
+            cube('Structural oak post',xx,zz,1.53,.24,.24,2.66,'wood',g,.025)
+        cube('Cross beam',xx,4,2.86,.24,3.8,.25,'wood',g,.025)
+    for zz in [2.24,5.76]:
+        cube('Long eave beam',-10,zz,2.86,6.0,.24,.25,'wood',g,.025)
+    roof('Rear slate roof',-11.52,4,3.28,4.52,3.01,3.72,g)
+    for k in range(5):
+        zz=2.25+k*.87
+        cube('Open pergola rafter',-8.56,zz,3.03,2.96,.13,.14,'woodLight',g,.018)
+    # Trim and framed window on the rear south wall.
+    cube('Window sill',-11.7,6.02,1.35,1.42,.26,.12,'woodLight',g,.02)
+    cube('Window surround',-11.7,6.03,1.91,1.35,.11,1.02,'wood',g,.025)
+    cube('Window glass',-11.7,6.10,1.91,1.17,.045,.86,'studioWindow',g,.012)
+    for xx in [-11.91,-11.49]:cube('Window mullion',xx,6.14,1.91,.045,.05,.88,'wood',g)
+    cube('Window transom',-11.7,6.14,1.91,1.2,.05,.045,'wood',g)
+    # A desk devoted to the actual games/software, not a closed garage.
+    cube('Computer desk top',-8.95,2.92,.99,1.55,.74,.13,'woodLight',g,.035)
+    for xx in [-9.59,-8.31]:
+        cube('Desk support',xx,2.92,.63,.13,.59,.75,'wood',g,.02)
+    cube('CRT case',-9.1,2.92,1.34,.55,.65,.61,'ivory',g,.05)
+    cube('CRT screen',-8.80,2.92,1.36,.045,.47,.40,'studioScreen',g,.025)
+    cube('Keyboard',-8.64,2.92,1.07,.30,.56,.06,'ivory',g,.018)
+    cube('Small prototype board',-9.43,3.17,1.08,.33,.25,.035,'forest',g,.008)
+    for k in range(3):cube('Chip',-9.53+k*.1,3.17,1.12,.06,.14,.045,'metal',g,.005)
+    # An outward-facing game cabinet in the open part of the studio.
+    a='H04 Cabinet';xx,zz=-8.05,4.85
+    cube('Arcade cabinet',xx,zz,1.08,.84,1.0,1.73,'forest',a,.07)
+    cube('Screen bezel',xx+.45,zz,1.55,.12,.78,.65,'metal',a,.035)
+    cube('Game screen',xx+.54,zz,1.55,.045,.65,.52,'studioScreen',a,.012)
+    cube('Control deck',xx+.40,zz,1.19,.50,.92,.13,'ivory',a,.025)
+    for dz in [-.16,.16]:disc('Arcade button',xx+.55,zz+dz,.07,1.28,'amber',a)
+    # A small brass pendant at the threshold; real-time warm light appearance
+    # is handled by the engine, not by adding unbudgeted shadow-casting lights.
+    cube('Pendant cable',-9.90,4,2.69,.045,.045,.40,'metal',g)
+    cube('Pendant housing',-9.90,4,2.47,.30,.30,.16,'brass',g,.025)
+    cube('Pendant light',-9.90,4,2.37,.23,.23,.08,'studioLamp',g,.018)
+    cube('Threshold step',-6.92,4,.095,.42,3.38,.15,'stoneLight',g,.03)
 def sign_text(name,body,x,z,y,size,g):
     c=bpy.data.curves.new(name,type='FONT');c.body=body;c.align_x='CENTER';c.align_y='CENTER';c.size=size;c.extrude=.009;c.bevel_depth=.003;c.bevel_resolution=1
     o=bpy.data.objects.new(name,c);group(g).objects.link(o);o.location=loc(x,z,y);o.rotation_euler=(math.pi/2,0,0);c.materials.append(M['ivory'])
